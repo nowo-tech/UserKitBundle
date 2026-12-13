@@ -24,6 +24,7 @@ use Symfony\Bundle\SecurityBundle\SecurityBundle;
 use Symfony\Bundle\TwigBundle\TwigBundle;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\HttpKernel\Kernel;
+use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 use Twig\Extra\TwigExtraBundle\TwigExtraBundle;
 
@@ -119,7 +120,7 @@ final class OwnerImagesTestKernel extends Kernel
             'validation'           => true,
         ];
         // Symfony 8.2 refuses the configuration of a component that is not installed: switch off only what is there.
-        foreach (['mailer' => 'Symfony\\Component\\Mailer\\Mailer', 'messenger' => 'Symfony\\Component\\Messenger\\MessageBusInterface'] as $component => $class) {
+        foreach (['mailer' => 'Symfony\\Component\\Mailer\\Mailer', 'messenger' => MessageBusInterface::class] as $component => $class) {
             if (class_exists($class) || interface_exists($class)) {
                 $framework[$component] = ['enabled' => false];
             }

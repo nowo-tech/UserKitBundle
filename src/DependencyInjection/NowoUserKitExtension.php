@@ -145,8 +145,8 @@ final class NowoUserKitExtension extends Extension implements PrependExtensionIn
         $container->setDefinition(UserKitExactKeyColumns::class, (new Definition(UserKitExactKeyColumns::class, [
             (string) $config['sessions']['doctrine']['table_prefix'],
             $config['sessions']['enabled'] === true,
-            $config['sessions']['remember_me_epoch']['enabled'] === true && !(is_string($epochStore) && $epochStore !== ''),
-            $ownerImages['enabled'] === true && !(is_string($pointerStore) && $pointerStore !== ''),
+            $config['sessions']['remember_me_epoch']['enabled'] === true && (!is_string($epochStore) || $epochStore === ''),
+            $ownerImages['enabled'] === true && (!is_string($pointerStore) || $pointerStore === ''),
         ]))->setAutoconfigured(true));
 
         if (!$config['twig'] || !class_exists(AbstractExtension::class)) {

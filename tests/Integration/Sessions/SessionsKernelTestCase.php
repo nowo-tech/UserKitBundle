@@ -53,6 +53,8 @@ abstract class SessionsKernelTestCase extends TestCase
         $em = $this->em();
         (new SchemaTool($em))->createSchema([$em->getClassMetadata(Member::class), $em->getClassMetadata(UserSession::class)]);
 
+        self::assertNotNull($this->kernel);
+
         return $this->kernel;
     }
 

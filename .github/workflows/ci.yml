@@ -274,6 +274,10 @@ jobs:
           extensions: json, gd, sodium
           tools: composer:v2
       - name: Install StorageKit 1.6.1 (the main jobs resolve 2.x)
+        # StorageKit 1.6.1 carries advisory PKSA-8z74-5w5z-c2g5, which composer blocks. Acceptable here: this job only tests
+        # the old StorageKit floor; the default and main jobs keep security blocking, and hosts still resolve the patched version.
+        env:
+          COMPOSER_NO_SECURITY_BLOCKING: '1'
         run: |
           composer require --dev nowo-tech/storage-kit-bundle:1.6.1 --no-interaction --no-update --with-all-dependencies
           composer update --with-all-dependencies --no-interaction --prefer-dist --no-progress
