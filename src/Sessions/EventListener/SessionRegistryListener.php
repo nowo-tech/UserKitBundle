@@ -538,6 +538,9 @@ final readonly class SessionRegistryListener
         // Audit QM-L1: a remember-me cookie this request's sign-in created (written by Symfony's ResponseListener after
         // ours) is not sent: a refused or failed sign-in leaves no way back in.
         $request->attributes->remove(ResponseListener::COOKIE_ATTR_NAME);
+        // Symfony 7.4.26+ and 8.x also list the cookie of every remember-me handler called during the request here (a
+        // literal: the constant does not exist on the older 7.4 patch releases).
+        $request->attributes->remove('_security_remember_me_cookies');
         foreach ($this->rememberMeCookies as $cookie) {
             $request->cookies->remove($cookie['name']);
         }

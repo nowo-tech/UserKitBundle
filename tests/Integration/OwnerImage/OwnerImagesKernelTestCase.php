@@ -63,6 +63,8 @@ abstract class OwnerImagesKernelTestCase extends TestCase
         $em->flush();
         $em->clear();
 
+        self::assertNotNull($this->kernel);
+
         return $this->kernel;
     }
 
