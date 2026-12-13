@@ -274,6 +274,9 @@ jobs:
           extensions: json, gd, sodium
           tools: composer:v2
       - name: Install StorageKit 1.6.1 (the main jobs resolve 2.x)
+        # 1.6.1 is the old range this job exists to test; it now carries a published advisory, which composer would block.
+        env:
+          COMPOSER_NO_SECURITY_BLOCKING: '1'
         run: |
           composer require --dev nowo-tech/storage-kit-bundle:1.6.1 --no-interaction --no-update --with-all-dependencies
           composer update --with-all-dependencies --no-interaction --prefer-dist --no-progress
