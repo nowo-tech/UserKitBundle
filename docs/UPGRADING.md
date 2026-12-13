@@ -3,6 +3,7 @@
 ## Table of contents
 
 - [Unreleased](#unreleased)
+- [To 1.24.2](#to-1242)
 - [To 1.24.1](#to-1241)
 - [To 1.24.0](#to-1240)
   - [The bundle declares its own identity / access-key columns (REQ-SEC-006)](#the-bundle-declares-its-own-identity--access-key-columns-req-sec-006)
@@ -68,6 +69,14 @@
   - [1.0.0](#100)
 
 ## Unreleased
+
+## To 1.24.2
+
+From **1.24.1**:
+
+```bash
+composer update nowo-tech/user-kit-bundle
+```
 
 ## To 1.24.1
 
