@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Table of contents
 
 - [[Unreleased]](#unreleased)
+- [[1.25.0] - 2026-12-14](#1250---2026-12-14)
   - [Added](#added)
   - [Changed](#changed)
 - [[1.24.2] - 2026-12-13](#1242---2026-12-13)
@@ -175,6 +176,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.25.0] - 2026-12-14
+
+Account pause (opt-in): users pause their own account for a configured duration; every session is revoked, a request gate limits a paused account to resume and allowed routes, events after commit, sweep command, UiKit pages, GDPR export/eraser; Deptrac layer rules. See [UPGRADING](https://github.com/nowo-tech/UserKitBundle/blob/v1.25.0/docs/UPGRADING.md#to-1250).
+
 ### Added
 
 - **Account pause** (opt-in, `profiles.<name>.account_pause`, default off; spec
@@ -214,6 +219,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `AccountStatusUserChecker` takes an optional `AccountPauseManagerInterface` (used only with
   `account_pause.block_sign_in`). `ProfileSettings` has a new trailing optional `accountPause` argument.
   `OwnerImages` has a new trailing optional `pauseGuard` argument. All are additive.
+
+[1.25.0]: https://github.com/nowo-tech/UserKitBundle/releases/tag/v1.25.0
 
 ## [1.24.2] - 2026-12-13
 
