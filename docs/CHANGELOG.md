@@ -203,7 +203,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     action first) at `/account/pause` and `/account/pause/resume`. They offer an optional recent-authentication port
     (`RecentAuthenticationCheckerInterface`) and are translated in the 7 locales.
   - Console command `nowo:user-kit:pause:sweep [profile]`: optional, ends expired pauses in batches.
-  - GDPR: export section `account_pause`. The eraser clears the pause.
+  - GDPR: export section `account_pause`. The eraser clears the pause; a running pause is reported as `AccountResumedEvent` (no actor id), one that had ended uncleared as `AccountPauseEndedEvent`.
   - Owner images refuse uploads and removals by a paused actor (`PAUSE_001`).
 - Deptrac (REQ-ARCH-002): `deptrac.yaml` defines the runtime, bundle class and composition-root layers and every
   vendor layer, with no skipped violations. Run it with `composer deptrac` or `make deptrac`. It is also a CI step and

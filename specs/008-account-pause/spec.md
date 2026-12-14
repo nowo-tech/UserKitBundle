@@ -75,9 +75,9 @@ blocked, and other members keep their access. The design proposal was accepted w
 
   Every blocked answer is `private, no-store`, and every block dispatches `PausedRequestBlockedEvent`. During an
   impersonation (`switch_user`) both accounts are gated: a paused impersonator reaches only the allowed routes and
-  `?_switch_user=_exit` (audit QUA-2). Only main requests are gated: allowed pages must not embed writing fragments
-  (sub-requests), and token users that are not `PausableAccountInterface` (JWT payloads, DTOs, in-memory users) are
-  not gated (audit QUA-5, QUA-9).
+  the exit of the impersonation, which the firewall answers before the gate (audit QUA-2, QUA-v-1). Only main
+  requests are gated: allowed pages must not embed writing fragments (sub-requests), and token users that are not
+  `PausableAccountInterface` (JWT payloads, DTOs, in-memory users) are not gated (audit QUA-5, QUA-9).
 - **FR-009** By default the owner can sign in while paused. `block_sign_in` (off by default; needs `account_status`)
   refuses sign-in with `AccountPausedAuthException`, checked after the credentials only (`checkPostAuth`), so a wrong
   password never reveals the pause (audit QUA-4).
@@ -97,8 +97,9 @@ blocked, and other members keep their access. The design proposal was accepted w
   - All texts are translated in the 7 locales.
 - **FR-013** Events carry ids, profile names and instants only. They are dispatched after the outermost commit
   (`CommitQueue`) and are dropped on rollback.
-- **FR-014** GDPR: the export gives `{status, pausedAt, pausedUntil}`, and erasure clears the pause. An erasure or a
-  new pause after an end that was never cleared dispatches that `AccountPauseEndedEvent` first (audit QUA-10). A row
+- **FR-014** GDPR: the export gives `{status, pausedAt, pausedUntil}`, and erasure clears the pause. An erasure of a
+  running pause is reported like an early end: `AccountResumedEvent` without an actor id (audit QUA-v-2). An erasure
+  or a new pause after an end that was never cleared dispatches that `AccountPauseEndedEvent` first (audit QUA-10). A row
   whose start is after its end is read as paused until its end and logged as a warning, never thrown (audit QUA-6). A disabled account
   stays disabled: `account_status` is checked first.
 - **FR-015** Worker mode with kernel reset off: no service keeps state, and the status is never memoised across

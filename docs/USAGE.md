@@ -1265,7 +1265,8 @@ class User implements UserInterface, PausableAccountInterface
 ```
 
 The getters return UTC instants. The pause is written only by the bundle: the trait has no setters, only
-`clearAccountPause()`, which the eraser calls.
+`clearAccountPause()`, which the eraser calls. An erasure while the account is paused ends the pause like an early
+resume: `AccountResumedEvent` with no actor id (a pause that had already ended uncleared gets `AccountPauseEndedEvent`).
 
 ### Allowed routes
 
@@ -1309,7 +1310,8 @@ Cache-Control: no-store, private
 ```
 
 During an impersonation (`switch_user`) both accounts are gated: an administrator whose own account is paused reaches
-only the allowed routes and `?_switch_user=_exit`.
+only the allowed routes and the exit of the impersonation (the firewall answers the exit before the gate, whatever
+`switch_user.parameter` is).
 
 ### Guarding your own writes
 

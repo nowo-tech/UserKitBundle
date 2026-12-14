@@ -18,9 +18,9 @@ use Symfony\Component\Security\Core\User\UserInterface;
 /**
  * Blocks disabled accounts during authentication.
  *
- * Checks run in both {@see checkPreAuth()} and {@see checkPostAuth()} so AuthKit
- * flows that call Symfony Security::login() (magic login, social, QR) are covered —
- * those paths invoke pre-auth only.
+ * The `enabled` check runs in both {@see checkPreAuth()} and {@see checkPostAuth()}. Symfony's Security::login()
+ * (AuthKit magic login, social, QR) calls checkPreAuth() directly and then checkPostAuth() through the
+ * `AuthenticationSuccessEvent` of the authenticator manager, like a form sign-in, so both paths run both checks.
  *
  * 1.25.0: a paused account signs in like any other (the request gate limits what it reaches), unless its profile sets
  * `account_pause.block_sign_in: true`, then {@see AccountPausedAuthException} refuses the sign-in. That check runs only

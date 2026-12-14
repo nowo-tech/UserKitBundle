@@ -9,6 +9,7 @@ use Nowo\UserKitBundle\Pause\AccountPauseGuard;
 use Nowo\UserKitBundle\Pause\Command\SweepPausesCommand;
 use Nowo\UserKitBundle\Pause\Event\AccountPausedEvent;
 use Nowo\UserKitBundle\Pause\Event\AccountPauseEndedEvent;
+use Nowo\UserKitBundle\Pause\Event\AccountResumedEvent;
 use Nowo\UserKitBundle\Pause\Exception\AccountPausedException;
 use Nowo\UserKitBundle\Pause\PausedRequestPolicyInterface;
 use Nowo\UserKitBundle\Pause\RecentAuthenticationCheckerInterface;
@@ -195,6 +196,11 @@ final class AccountPauseConfigurationTest extends AccountPauseKernelTestCase
         $fresh = $this->em()->find(Member::class, $alice->getId());
         self::assertInstanceOf(Member::class, $fresh);
         self::assertNull($fresh->getPausedUntil(), 'an erasure while paused ends the pause');
+        // Audit QUA-v-2: the early end is reported like a resume (no actor), not as an end on its own.
+        $resumed = $this->log()->of(AccountResumedEvent::class);
+        self::assertCount(1, $resumed);
+        self::assertNull($resumed[0]->actorId);
+        self::assertCount(0, $this->log()->of(AccountPauseEndedEvent::class));
     }
 
     public function testAnUnclearedEndIsReportedBeforeAnErasureOrANewPause(): void

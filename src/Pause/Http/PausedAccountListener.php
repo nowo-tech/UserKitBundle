@@ -59,7 +59,9 @@ use function str_starts_with;
  *    or body) or a 303 redirect to `redirect_route` (HTML; a plain 403 when that route does not exist).
  *
  * An impersonation (`switch_user`) is gated by both accounts: a paused impersonator reaches only the allowed routes
- * and `?_switch_user=_exit` (audit QUA-2).
+ * and the exit of the impersonation (audit QUA-2): the firewall's `SwitchUserListener` (priority 8) answers the real exit
+ * request (with any configured `switch_user.parameter`) before this gate, so the gate has no exception of its own for
+ * it (audit QUA-v-1).
  *
  * {@see self::onKernelException()} answers {@see AccountPausedException} (403 / redirect) and
  * {@see AccountAlreadyPausedException} (409 `PAUSE_002` / redirect) the same way. Stateless.
@@ -82,10 +84,6 @@ final readonly class PausedAccountListener
     public const LOGOUT_ROUTE_PREFIX = '_logout_';
 
     /** Query value that ends an impersonation (`switch_user` default parameter). */
-    private const SWITCH_USER_PARAMETER = '_switch_user';
-
-    private const SWITCH_USER_EXIT = '_exit';
-
     /** `kernel.request` priority: after the firewall (8) and the session registry checks (6). */
     public const PRIORITY = 5;
 
@@ -114,9 +112,6 @@ final readonly class PausedAccountListener
         $token = $this->tokens->getToken();
         $users = [$token?->getUser()];
         if ($token instanceof SwitchUserToken) {
-            if ($request->query->get(self::SWITCH_USER_PARAMETER) === self::SWITCH_USER_EXIT) {
-                return;
-            }
             $users[] = $token->getOriginalToken()->getUser();
         }
         foreach ($users as $user) {

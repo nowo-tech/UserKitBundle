@@ -119,10 +119,12 @@ final class PausedAccountListenerTest extends TestCase
         $this->listener()->onKernelRequest($event);
         self::assertSame(303, $event->getResponse()?->getStatusCode(), 'the impersonator is paused');
 
+        // Audit QUA-v-1: the real exit is answered by the firewall's SwitchUserListener before the gate. A query that
+        // only looks like the default exit (e.g. with a custom switch_user.parameter) reaches the gate and is gated.
         $exit = $this->main('/page', 'x');
         $exit->getRequest()->query->set('_switch_user', '_exit');
         $this->listener()->onKernelRequest($exit);
-        self::assertNull($exit->getResponse(), 'ending the impersonation');
+        self::assertSame(303, $exit->getResponse()?->getStatusCode(), 'no exception for a look-alike exit');
 
         $this->user->pausedUntil = null;
         $fine                    = $this->main('/page', 'x');
