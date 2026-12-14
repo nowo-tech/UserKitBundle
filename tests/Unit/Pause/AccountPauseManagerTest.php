@@ -192,7 +192,7 @@ final class AccountPauseManagerTest extends TestCase
         $tokens = new TokenStorage();
         $guard  = new AccountPauseGuard($manager, $tokens, $this->store);
         foreach ([null, new PausableUser('2'), $owner, new PausableUser('1')] as $i => $current) {
-            $tokens->setToken($current instanceof \Nowo\UserKitBundle\Tests\Unit\Pause\Fixtures\PausableUser ? new UsernamePasswordToken($current, 'main') : null);
+            $tokens->setToken($current instanceof PausableUser ? new UsernamePasswordToken($current, 'main') : null);
             try {
                 $guard->assertActive($owner);
                 self::fail('paused');
