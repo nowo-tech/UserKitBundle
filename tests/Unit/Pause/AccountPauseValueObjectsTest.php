@@ -53,10 +53,15 @@ final class AccountPauseValueObjectsTest extends TestCase
         self::assertTrue(AccountPauseStatus::at($at, $until, $at->modify('-5 seconds'))->isPaused());
     }
 
-    public function testAPauseThatEndsBeforeItStartsIsRefused(): void
+    public function testAPauseThatEndsBeforeItStartsIsReadUntilItsEnd(): void
     {
-        $this->expectException(InvalidArgumentException::class);
-        AccountPauseStatus::at(new DateTimeImmutable('2026-11-08'), new DateTimeImmutable('2026-11-01'), new DateTimeImmutable('2026-11-02'));
+        // Audit QUA-6: an inconsistent row never throws (no 500 on every request); it is flagged for a warning.
+        $status = AccountPauseStatus::at(new DateTimeImmutable('2026-11-08'), new DateTimeImmutable('2026-11-03'), new DateTimeImmutable('2026-11-02'));
+        self::assertTrue($status->isPaused());
+        self::assertTrue($status->isInconsistent());
+        self::assertTrue(AccountPauseStatus::at(new DateTimeImmutable('2026-11-08'), new DateTimeImmutable('2026-11-03'), new DateTimeImmutable('2026-11-04'))->isEnded());
+        self::assertFalse(AccountPauseStatus::at(new DateTimeImmutable('2026-11-01'), new DateTimeImmutable('2026-11-03'), new DateTimeImmutable('2026-11-02'))->isInconsistent());
+        self::assertFalse(AccountPauseStatus::active()->isInconsistent());
     }
 
     public function testDurationsComeFromTheConfiguredSet(): void

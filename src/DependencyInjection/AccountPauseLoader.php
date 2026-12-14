@@ -123,9 +123,14 @@ final class AccountPauseLoader
             new Reference(SessionInvalidatorInterface::class),
             new Reference(UserSessionsInterface::class, ContainerInterface::NULL_ON_INVALID_REFERENCE),
             $dispatcher,
+            new Reference('logger', ContainerInterface::NULL_ON_INVALID_REFERENCE),
         ]));
         $container->setAlias(AccountPauseManagerInterface::class, AccountPauseManager::class)->setPublic(true);
-        $container->setDefinition(AccountPauseGuard::class, new Definition(AccountPauseGuard::class, [new Reference(AccountPauseManagerInterface::class)]))->setPublic(true);
+        $container->setDefinition(AccountPauseGuard::class, new Definition(AccountPauseGuard::class, [
+            new Reference(AccountPauseManagerInterface::class),
+            new Reference('security.token_storage', ContainerInterface::NULL_ON_INVALID_REFERENCE),
+            new Reference(AccountPauseStoreInterface::class),
+        ]))->setPublic(true);
         if ($container->hasDefinition(OwnerImages::class)) {
             // UserKit's own profile writes refuse a paused actor (PAUSE_001).
             $container->getDefinition(OwnerImages::class)->setArgument(10, new Reference(AccountPauseGuard::class));
@@ -153,7 +158,7 @@ final class AccountPauseLoader
         if ($personalData) {
             $container->setDefinition(AccountPauseExportProvider::class, (new Definition(AccountPauseExportProvider::class, [new Reference(AccountPauseManagerInterface::class)]))
                 ->addTag(NowoUserKitExtension::TAG_EXPORT_PROVIDER, ['priority' => self::PERSONAL_DATA_PRIORITY]));
-            $container->setDefinition(AccountPauseEraser::class, (new Definition(AccountPauseEraser::class))
+            $container->setDefinition(AccountPauseEraser::class, (new Definition(AccountPauseEraser::class, [new Reference(AccountPauseManagerInterface::class)]))
                 ->addTag(NowoUserKitExtension::TAG_ERASER, ['priority' => self::PERSONAL_DATA_PRIORITY]));
         }
 

@@ -165,12 +165,17 @@ Opt-in (`account_pause`). It touches sign-in and authorization, so it is audited
 - **Self-service only.** The pause and resume pages serve only the signed-in owner, and their URLs carry no user id.
   `pause()` and `resume()` refuse any actor other than the user (same class, same id, compared exactly). Admins use
   `account_status` (disable).
-- **Every session is revoked.** That includes the current session, the remember-me cookies (epoch bump) and every
-  other device. The container build fails when neither the session registry nor an invalidator of the host can do
-  this, so a pause never leaves a session alive. API tokens, OAuth refresh tokens and trusted devices are the host's:
+- **Every session is revoked.** That includes the current session and every other device. The container build fails
+  when neither the session registry nor an invalidator of the host can do this, and when a firewall uses
+  `remember_me` without the remember-me epoch (audit QUA-3): the epoch bump of `revokeAll()` is what refuses the
+  cookies issued before the pause. A revocation that fails after the commit is logged and retried by a repeated pause
+  (QUA-8). API tokens, OAuth refresh tokens and trusted devices are the host's:
   the host revokes them from `AccountPausedEvent`.
 - **Fail closed.** While paused, every route is blocked unless it is explicitly allowed (the bundle pages,
-  `allowed_routes`, `#[AllowedWhilePaused]`, the host policy). A controller whose attribute cannot be read is blocked.
+  `allowed_routes`, `#[AllowedWhilePaused]`, the host policy, and an exact list of framework routes; audit QUA-1:
+  1.25.0 drafts let every `_…` route through, including API Platform's `_api_*` operations). An impersonation is
+  gated by both accounts (QUA-2). Only main requests of `PausableAccountInterface` token users are gated (QUA-5,
+  QUA-9). A controller whose attribute cannot be read is blocked.
   Blocked answers are `private, no-store`.
 - **Exact end.** The end is an instant in UTC, computed from the clock on every read. Nothing is cached between
   requests (worker mode), and a pause that ended is never "still paused" because a cron job did not run.
@@ -181,7 +186,10 @@ Opt-in (`account_pause`). It touches sign-in and authorization, so it is audited
 - **Optional re-authentication.** `account_pause_ui.require_recent_auth` asks the host's
   `RecentAuthenticationCheckerInterface` before pausing.
 - **Disabled wins.** `AccountStatusUserChecker` checks `enabled` first. `block_sign_in` only adds a refusal for a paused
-  account; it never lets a disabled account in.
+  account; it never lets a disabled account in. It runs after the credentials are verified, so a wrong password never
+  reveals that an account is paused (QUA-4).
+- **No foreign end dates.** `AccountPauseGuard` puts the end of a pause in its exception only for the signed-in
+  account; `ACCOUNT_ACTIVE` abstains on subjects that are not accounts (QUA-12).
 - **Tests.** `tests/Integration/Pause/*` (gate, pages, CSRF, events, sessions), `tests/Unit/Pause/*`, and the
   two-connection races in `tests/Load/AccountPauseRaceTest.php` (MySQL / MariaDB / PostgreSQL in CI).
 

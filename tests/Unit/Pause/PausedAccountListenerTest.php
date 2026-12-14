@@ -28,6 +28,7 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\Routing\Exception\RouteNotFoundException;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorage;
+use Symfony\Component\Security\Core\Authentication\Token\SwitchUserToken;
 use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Symfony\Component\Security\Core\User\InMemoryUser;
 
@@ -86,11 +87,47 @@ final class PausedAccountListenerTest extends TestCase
         self::assertNull($active->getResponse(), 'active');
     }
 
-    public function testFrameworkRoutesPass(): void
+    public function testOnlyTheListedFrameworkRoutesPass(): void
     {
-        $event = $this->main('/_wdt/1', '_wdt');
+        foreach (['_wdt', '_wdt_stylesheet', '_preview_error', '_profiler', '_profiler_search_results'] as $route) {
+            $event = $this->main('/_x', $route);
+            $this->listener()->onKernelRequest($event);
+            self::assertNull($event->getResponse(), $route);
+        }
+        // Audit QUA-1: API Platform operations and host routes starting with "_" are gated like any other route.
+        foreach (['_api_/things/{id}{._format}_patch', '_foo', '_logout_main'] as $route) {
+            $event = $this->main('/api/things/1', $route);
+            $this->listener()->onKernelRequest($event);
+            self::assertSame(403, $event->getResponse()?->getStatusCode(), $route);
+        }
+
+        $security = $this->createMock(Security::class);
+        $security->method('getFirewallConfig')->willReturn(new FirewallConfig('main', 'checker'));
+        $logout = $this->main('/logout', '_logout_main');
+        $this->listener(security: $security)->onKernelRequest($logout);
+        self::assertNull($logout->getResponse(), 'the firewall\'s own logout route');
+        $other = $this->main('/logout', '_logout_admin');
+        $this->listener(security: $security)->onKernelRequest($other);
+        self::assertSame(303, $other->getResponse()?->getStatusCode(), 'another firewall\'s logout route');
+    }
+
+    public function testAPausedImpersonatorIsGatedToo(): void
+    {
+        $active = new PausableUser('2');
+        $this->tokens->setToken(new SwitchUserToken($active, 'main', ['ROLE_USER'], new UsernamePasswordToken($this->user, 'main', ['ROLE_ADMIN'])));
+        $event = $this->main('/page', 'x');
         $this->listener()->onKernelRequest($event);
-        self::assertNull($event->getResponse());
+        self::assertSame(303, $event->getResponse()?->getStatusCode(), 'the impersonator is paused');
+
+        $exit = $this->main('/page', 'x');
+        $exit->getRequest()->query->set('_switch_user', '_exit');
+        $this->listener()->onKernelRequest($exit);
+        self::assertNull($exit->getResponse(), 'ending the impersonation');
+
+        $this->user->pausedUntil = null;
+        $fine                    = $this->main('/page', 'x');
+        $this->listener()->onKernelRequest($fine);
+        self::assertNull($fine->getResponse(), 'neither account is paused');
     }
 
     public function testOtherControllerShapesAreBlocked(): void

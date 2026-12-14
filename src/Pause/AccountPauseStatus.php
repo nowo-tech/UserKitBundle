@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Nowo\UserKitBundle\Pause;
 
 use DateTimeImmutable;
-use InvalidArgumentException;
 
 /**
  * 1.25.0: the pause status of an account, computed on read from the two stored instants and the clock (Q-UP-2: the
@@ -32,18 +31,24 @@ final readonly class AccountPauseStatus
      * Status of the stored instants at `$now`: no end ⇒ active; `now < pausedUntil` ⇒ paused; else ended (the pause
      * ended on its own at `pausedUntil`, the account is active).
      *
-     * @throws InvalidArgumentException when the pause would end before it started (an inconsistent row)
+     * An inconsistent row (`pausedAt` after `pausedUntil`, e.g. written by hand) never throws (audit QUA-6): the account
+     * is paused until `pausedUntil` like any other; {@see self::isInconsistent()} lets the caller log it.
      */
     public static function at(?DateTimeImmutable $pausedAt, ?DateTimeImmutable $pausedUntil, DateTimeImmutable $now): self
     {
         if (!$pausedUntil instanceof DateTimeImmutable) {
             return self::active();
         }
-        if ($pausedAt instanceof DateTimeImmutable && $pausedAt > $pausedUntil) {
-            throw new InvalidArgumentException('An account pause cannot end before it starts.');
-        }
 
         return new self($now < $pausedUntil ? AccountPauseState::Paused : AccountPauseState::Ended, $pausedAt, $pausedUntil);
+    }
+
+    /**
+     * Whether the stored pause ends before it starts (an inconsistent row; still read as paused until its end).
+     */
+    public function isInconsistent(): bool
+    {
+        return $this->pausedAt instanceof DateTimeImmutable && $this->pausedUntil instanceof DateTimeImmutable && $this->pausedAt > $this->pausedUntil;
     }
 
     /**

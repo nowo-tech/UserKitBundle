@@ -10,6 +10,8 @@ use Nowo\UserKitBundle\Pause\AccountPauseManager;
 use Nowo\UserKitBundle\Pause\Event\AccountPausedEvent;
 use Nowo\UserKitBundle\Pause\Event\AccountPauseEndedEvent;
 use Nowo\UserKitBundle\Pause\Event\AccountResumedEvent;
+use Nowo\UserKitBundle\Pause\Exception\AccountAlreadyPausedException;
+use Nowo\UserKitBundle\Pause\Exception\AccountPausedException;
 use Nowo\UserKitBundle\Pause\Exception\AccountPauseUnavailableException;
 use Nowo\UserKitBundle\Pause\PersonalData\AccountPauseEraser;
 use Nowo\UserKitBundle\Pause\PersonalData\AccountPauseExportProvider;
@@ -24,12 +26,16 @@ use Nowo\UserKitBundle\Tests\Unit\Pause\Fixtures\InMemoryPauseStore;
 use Nowo\UserKitBundle\Tests\Unit\Pause\Fixtures\PausableUser;
 use PHPUnit\Framework\TestCase;
 use Psr\EventDispatcher\EventDispatcherInterface;
+use Psr\Log\LoggerInterface;
+use RuntimeException;
 use stdClass;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Security\Core\Authentication\Token\NullToken;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorage;
 use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 use Symfony\Component\Security\Core\Authorization\Voter\Vote;
 use Symfony\Component\Security\Core\Authorization\Voter\VoterInterface;
+use Symfony\Component\Security\Core\User\InMemoryUser;
 
 /**
  * The manager on a host store (DDD shape): conditional writes, events only for the winner, effects after commit,
@@ -146,6 +152,66 @@ final class AccountPauseManagerTest extends TestCase
         self::assertCount(2, $this->events);
     }
 
+    public function testAnInconsistentRowIsLoggedNotThrown(): void
+    {
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::exactly(2))->method('warning')->with(self::stringContains('ends before it starts'));
+        $manager = $this->manager(logger: $logger);
+        $user    = new PausableUser('1', new DateTimeImmutable('2026-11-09 10:00:00'), new DateTimeImmutable('2026-11-05 10:00:00'));
+        self::assertTrue($manager->status($user)->isPaused());
+        $this->store->rows['default/1'] = [$user->pausedAt, $user->pausedUntil];
+        self::assertTrue($manager->statusById('1')->isPaused());
+    }
+
+    public function testAFailedRevocationIsLoggedAndRetriedByARepeat(): void
+    {
+        $user     = new PausableUser('1');
+        $sessions = $this->createMock(UserSessionsInterface::class);
+        $sessions->expects(self::exactly(2))->method('revokeAll')->willReturnOnConsecutiveCalls(self::throwException(new RuntimeException('down')), 3);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::once())->method('error')->with(self::stringContains('could not be revoked'), ['exception_class' => RuntimeException::class]);
+        $manager = $this->manager($sessions, logger: $logger);
+
+        // Audit QUA-8: the pause is committed; the failure does not reach the caller, who signs its browser out.
+        self::assertTrue($manager->pause($user, 7, $user)->isPaused());
+        self::assertInstanceOf(AccountPausedEvent::class, $this->events[0]);
+        try {
+            $manager->pause($user, 7, $user);
+            self::fail('a second pause');
+        } catch (AccountAlreadyPausedException $e) {
+            self::assertSame('2026-11-08 10:00:00', $e->pausedUntil?->format('Y-m-d H:i:s'));
+        }
+        self::assertCount(1, $this->events, 'no second AccountPausedEvent');
+    }
+
+    public function testTheGuardShowsTheEndOnlyToTheSignedInAccount(): void
+    {
+        $manager = $this->manager();
+        $owner   = new PausableUser('1');
+        $manager->pause($owner, 7);
+        $tokens = new TokenStorage();
+        $guard  = new AccountPauseGuard($manager, $tokens, $this->store);
+        foreach ([null, new PausableUser('2'), $owner, new PausableUser('1')] as $i => $current) {
+            $tokens->setToken($current instanceof \Nowo\UserKitBundle\Tests\Unit\Pause\Fixtures\PausableUser ? new UsernamePasswordToken($current, 'main') : null);
+            try {
+                $guard->assertActive($owner);
+                self::fail('paused');
+            } catch (AccountPausedException $e) {
+                self::assertSame($i >= 2, $e->pausedUntil instanceof DateTimeImmutable, (string) $i);
+            }
+        }
+        $tokens->setToken(new UsernamePasswordToken(new InMemoryUser('x', null), 'main'));
+        try {
+            (new AccountPauseGuard($manager, $tokens))->assertActive($owner);
+            self::fail('paused');
+        } catch (AccountPausedException $e) {
+            self::assertNull($e->pausedUntil);
+        }
+
+        $voter = new AccountPauseVoter($manager);
+        self::assertSame(VoterInterface::ACCESS_ABSTAIN, $voter->vote(new UsernamePasswordToken($owner, 'main'), new stdClass(), [AccountPauseVoter::ACCOUNT_ACTIVE]), 'not an account');
+    }
+
     public function testGuardVoterAndPersonalData(): void
     {
         $manager = $this->manager();
@@ -175,7 +241,7 @@ final class AccountPauseManagerTest extends TestCase
         self::assertNotNull($user->pausedUntil);
     }
 
-    private function manager(?UserSessionsInterface $sessions = null, ?SessionInvalidatorInterface $invalidator = null, ?ProfileRegistry $registry = null): AccountPauseManager
+    private function manager(?UserSessionsInterface $sessions = null, ?SessionInvalidatorInterface $invalidator = null, ?ProfileRegistry $registry = null, ?LoggerInterface $logger = null): AccountPauseManager
     {
         $dispatcher = $this->createMock(EventDispatcherInterface::class);
         $dispatcher->method('dispatch')->willReturnCallback(function (object $event): object {
@@ -191,6 +257,7 @@ final class AccountPauseManagerTest extends TestCase
             $invalidator ?? $this->createMock(SessionInvalidatorInterface::class),
             $sessions,
             $dispatcher,
+            $logger,
         );
     }
 

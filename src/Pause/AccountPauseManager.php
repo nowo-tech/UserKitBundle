@@ -18,6 +18,8 @@ use Nowo\UserKitBundle\Sessions\Model\RevocationReason;
 use Nowo\UserKitBundle\Sessions\UserSessionsInterface;
 use Psr\Clock\ClockInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
+use Psr\Log\LoggerInterface;
+use Throwable;
 
 use function max;
 
@@ -49,6 +51,7 @@ final readonly class AccountPauseManager implements AccountPauseManagerInterface
         private SessionInvalidatorInterface $invalidator,
         private ?UserSessionsInterface $sessions = null,
         private ?EventDispatcherInterface $dispatcher = null,
+        private ?LoggerInterface $logger = null,
     ) {
     }
 
@@ -58,7 +61,7 @@ final readonly class AccountPauseManager implements AccountPauseManagerInterface
             return AccountPauseStatus::active();
         }
 
-        return AccountPauseStatus::at($user->getPausedAt(), $user->getPausedUntil(), Utc::now($this->clock));
+        return $this->checked(AccountPauseStatus::at($user->getPausedAt(), $user->getPausedUntil(), Utc::now($this->clock)));
     }
 
     public function statusById(string $userId, ?string $profile = null): AccountPauseStatus
@@ -68,7 +71,9 @@ final readonly class AccountPauseManager implements AccountPauseManagerInterface
             return AccountPauseStatus::active();
         }
 
-        return $this->store->read(new PauseSubject($settings->name, $userId))?->statusAt(Utc::now($this->clock)) ?? AccountPauseStatus::active();
+        $status = $this->store->read(new PauseSubject($settings->name, $userId))?->statusAt(Utc::now($this->clock));
+
+        return $status instanceof AccountPauseStatus ? $this->checked($status) : AccountPauseStatus::active();
     }
 
     public function pause(object $user, PauseDuration|int $duration, ?object $actor = null): AccountPauseStatus
@@ -77,9 +82,20 @@ final readonly class AccountPauseManager implements AccountPauseManagerInterface
         $duration                       = PauseDuration::of($duration instanceof PauseDuration ? $duration->days : $duration, $settings->durations);
         $now                            = Utc::now($this->clock);
         $until                          = $duration->endsAt($now);
+        // Audit QUA-10: a pause that ended on its own and was never cleared gets its AccountPauseEndedEvent first.
+        if ($user instanceof PausableAccountInterface && AccountPauseStatus::at($user->getPausedAt(), $user->getPausedUntil(), $now)->isEnded()) {
+            $this->endIfExpired($user);
+        }
 
         if (!$this->store->markPaused($subject, $now, $until, $now)) {
-            throw new AccountAlreadyPausedException($this->store->read($subject)?->pausedUntil);
+            $running = $this->store->read($subject)?->pausedUntil;
+            // Audit QUA-8: a repeat of a pause whose revocation failed signs the account out again (idempotent).
+            // @igor-ignore - The store hands the closure to CommitQueue, which runs it at the next commit boundary and forgets it (cleared on rollback and on every request/console/Messenger reset).
+            $this->store->afterCommit($subject, function () use ($user, $actor): void {
+                $this->revokeSessions($user, $actor);
+            });
+
+            throw new AccountAlreadyPausedException($running);
         }
         // @igor-ignore - Writes the pause columns on the caller's own user entity; the store keeps nothing.
         $this->store->apply($user, $now, $until);
@@ -197,14 +213,34 @@ final readonly class AccountPauseManager implements AccountPauseManagerInterface
         return $actor === null ? null : $this->store->idOf($actor);
     }
 
+    /**
+     * Signs every session of the account out. The pause is committed already: a failure is logged, never thrown
+     * (audit QUA-8), so the request still signs its own browser out; a repeated pause runs the revocation again.
+     */
     private function revokeSessions(object $user, ?object $actor): void
     {
-        if ($this->sessions instanceof UserSessionsInterface) {
-            $this->sessions->revokeAll($user, $actor, RevocationReason::AccountChanged, null, self::REVOCATION_REASON);
+        try {
+            if ($this->sessions instanceof UserSessionsInterface) {
+                $this->sessions->revokeAll($user, $actor, RevocationReason::AccountChanged, null, self::REVOCATION_REASON);
 
-            return;
+                return;
+            }
+            $this->invalidator->invalidateSessionsForUser($user);
+        } catch (Throwable $e) {
+            $this->logger?->error('UserKit: the sessions of a paused account could not be revoked; pausing again retries the revocation.', ['exception_class' => $e::class]);
         }
-        $this->invalidator->invalidateSessionsForUser($user);
+    }
+
+    /**
+     * Logs an inconsistent pause row (audit QUA-6); the status still reads paused until its end.
+     */
+    private function checked(AccountPauseStatus $status): AccountPauseStatus
+    {
+        if ($status->isInconsistent()) {
+            $this->logger?->warning('UserKit: an account pause row ends before it starts; it is read as paused until its end.');
+        }
+
+        return $status;
     }
 
     private function ended(PauseSubject $subject, DateTimeImmutable $endedAt): void

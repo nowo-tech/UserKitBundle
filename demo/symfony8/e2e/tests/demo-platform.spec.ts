@@ -7,11 +7,14 @@ import AxeBuilder from '@axe-core/playwright';
  * the phone drawer by keyboard, and axe (wcag2a / 2aa / 21a / 21aa; serious + critical = 0) in light and dark.
  * Pages that need data are listed with the path the demo fixtures provide.
  */
-const pages: Array<{ name: string; path: string; auth?: boolean }> = [
+const pages: Array<{ name: string; path: string; auth?: boolean; paused?: boolean }> = [
   { name: "home-guest", path: "/" },
   { name: "login", path: "/login" },
   { name: "home", path: "/", auth: true },
   { name: "sessions", path: "/account/sessions", auth: true },
+  { name: "pause", path: "/account/pause", auth: true },
+  // The resume page needs a paused account: the demo user pauses for 7 days, signs in again, and resumes afterwards.
+  { name: "pause-resume", path: "/account/pause/resume", auth: true, paused: true },
 ];
 
 /**
@@ -38,11 +41,35 @@ async function signIn(page: Page): Promise<void> {
   await page.waitForLoadState('load');
 }
 
-async function open(page: Page, p: { path: string; auth?: boolean }): Promise<void> {
+/** Pauses the demo account from "Pause my account" (every session is signed out) and signs in again. */
+async function pauseDemoAccount(page: Page): Promise<void> {
+  await page.goto('/account/pause');
+  await page.getByRole('radio').first().check();
+  await page.getByRole('button', { name: 'Pause my account' }).click();
+  await page.waitForLoadState('load');
+  await signIn(page);
+}
+
+/** Resumes the demo account when it is paused (cleanup of the pause-resume page). */
+async function resumeDemoAccount(page: Page): Promise<void> {
+  await page.goto('/account/pause/resume');
+  const resume = page.getByRole('button', { name: 'Resume my account' });
+  if (await resume.count()) {
+    await resume.click();
+    await page.waitForLoadState('load');
+  }
+}
+
+async function open(page: Page, p: { path: string; auth?: boolean; paused?: boolean }): Promise<void> {
   if (p.auth) await signIn(page);
+  if (p.paused) await pauseDemoAccount(page);
   await page.goto(p.path);
   await page.waitForLoadState('load');
 }
+
+test.afterEach(async ({ page }, info) => {
+  if (info.title.includes('pause-resume')) await resumeDemoAccount(page);
+});
 
 // Demo platform layout + style rules, evaluated in the page (same code as the ROLLOUT-BRIEF spec template and UiKit's
 // demo/symfony8/e2e/tests/demo-platform.spec.ts). Returns a list of issue codes; [] = clean.

@@ -7,6 +7,7 @@ namespace Nowo\UserKitBundle\Tests\Integration\Pause;
 use LogicException;
 use Nowo\UserKitBundle\Pause\AccountPauseGuard;
 use Nowo\UserKitBundle\Pause\Command\SweepPausesCommand;
+use Nowo\UserKitBundle\Pause\Event\AccountPausedEvent;
 use Nowo\UserKitBundle\Pause\Event\AccountPauseEndedEvent;
 use Nowo\UserKitBundle\Pause\Exception\AccountPausedException;
 use Nowo\UserKitBundle\Pause\PausedRequestPolicyInterface;
@@ -48,6 +49,14 @@ final class AccountPauseConfigurationTest extends AccountPauseKernelTestCase
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('revokes every session of a paused account');
         $this->bootPause(sessions: ['enabled' => false]);
+    }
+
+    public function testARememberMeFirewallNeedsTheEpoch(): void
+    {
+        // Audit QUA-3: remember-me cookies issued before the pause would sign the account back in.
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('"main" use remember_me');
+        $this->bootPause(sessions: ['remember_me_epoch' => ['enabled' => false]]);
     }
 
     public function testRecentAuthenticationNeedsTheHostCheck(): void
@@ -98,6 +107,14 @@ final class AccountPauseConfigurationTest extends AccountPauseKernelTestCase
         $this->bootPause(['block_sign_in' => true]);
         $alice = $this->member('alice@example.com');
         $this->pauses()->pause($alice, 7);
+
+        // A wrong password never reveals the pause (audit QUA-4): the generic answer only.
+        $guess = $this->browser();
+        $guess->request('POST', '/login', ['_username' => 'alice@example.com', '_password' => 'wrong']);
+        self::assertRedirectsTo($guess, '/login');
+        $guess->followRedirect();
+        self::assertStringNotContainsString('account_pause.sign_in_blocked', $this->body($guess));
+        self::assertStringContainsString('Invalid credentials.', $this->body($guess));
 
         $browser = $this->signIn('alice@example.com');
         self::assertRedirectsTo($browser, '/login');
@@ -178,6 +195,27 @@ final class AccountPauseConfigurationTest extends AccountPauseKernelTestCase
         $fresh = $this->em()->find(Member::class, $alice->getId());
         self::assertInstanceOf(Member::class, $fresh);
         self::assertNull($fresh->getPausedUntil(), 'an erasure while paused ends the pause');
+    }
+
+    public function testAnUnclearedEndIsReportedBeforeAnErasureOrANewPause(): void
+    {
+        $this->bootPause(userKit: ['personal_data' => ['enabled' => true]], services: static function (ContainerConfigurator $c): void {
+            $c->services()->alias('test.pause.eraser', PersonalDataEraser::class)->public();
+        });
+        $alice = $this->member('alice@example.com');
+        $this->pauses()->pause($alice, 7);
+        $this->clock()->modify('+8 days');
+
+        // Audit QUA-10: a new pause first ends the old one (one AccountPauseEndedEvent), then pauses again.
+        $this->pauses()->pause($alice, 7);
+        self::assertCount(1, $this->log()->of(AccountPauseEndedEvent::class));
+        self::assertCount(2, $this->log()->of(AccountPausedEvent::class));
+
+        $this->clock()->modify('+8 days');
+        $eraser = $this->container()->get('test.pause.eraser');
+        self::assertInstanceOf(PersonalDataEraser::class, $eraser);
+        $eraser->erase($alice, $alice);
+        self::assertCount(2, $this->log()->of(AccountPauseEndedEvent::class), 'the erasure reports the uncleared end');
     }
 
     public function testWithoutThePagesBlockedRequestsGetA403(): void

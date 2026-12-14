@@ -32,6 +32,7 @@ use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\Routing\Exception\ExceptionInterface as RoutingException;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
+use Symfony\Component\Security\Core\Authentication\Token\SwitchUserToken;
 
 use function class_exists;
 use function count;
@@ -49,11 +50,16 @@ use function str_starts_with;
  * Main requests behind a firewall with security enabled only (worker mode: the token storage only reflects the current
  * visitor there). For a signed-in {@see PausableAccountInterface} user whose profile enables the pause:
  * 1. a pause that ended on its own is cleared (`lazy_end`, once) and the request goes on;
- * 2. a running pause lets through, in this order: the {@see PausedRequestPolicyInterface} decision, framework routes
- *    (`_…`), the bundle's pause pages, `redirect_route`, `allowed_routes`, a controller marked
+ * 2. a running pause lets through, in this order: the {@see PausedRequestPolicyInterface} decision, the framework
+ *    routes of {@see self::FRAMEWORK_ROUTES} / {@see self::FRAMEWORK_ROUTE_PREFIXES} and the firewall's
+ *    `_logout_<firewall>` (an exact list: other `_…` routes, such as API Platform's `_api_*`, are gated, audit QUA-1),
+ *    the bundle's pause pages, `redirect_route`, `allowed_routes`, a controller marked
  *    {@see AllowedWhilePaused}; the firewall's logout and sign-in paths answer before this gate;
  * 3. any other request is answered with a 403 problem (`PAUSE_001`, JSON: an `api_path_prefixes` path, a JSON `Accept`
  *    or body) or a 303 redirect to `redirect_route` (HTML; a plain 403 when that route does not exist).
+ *
+ * An impersonation (`switch_user`) is gated by both accounts: a paused impersonator reaches only the allowed routes
+ * and `?_switch_user=_exit` (audit QUA-2).
  *
  * {@see self::onKernelException()} answers {@see AccountPausedException} (403 / redirect) and
  * {@see AccountAlreadyPausedException} (409 `PAUSE_002` / redirect) the same way. Stateless.
@@ -65,6 +71,20 @@ final readonly class PausedAccountListener
 
     /** `type` of the problem document of a second pause. */
     public const PROBLEM_TYPE_ALREADY_PAUSED = 'urn:nowo:user-kit:problem:account-already-paused';
+
+    /** Framework routes a paused account may always reach (exact names). */
+    public const FRAMEWORK_ROUTES = ['_wdt', '_wdt_stylesheet', '_preview_error'];
+
+    /** Framework route name prefixes a paused account may always reach (the web profiler). */
+    public const FRAMEWORK_ROUTE_PREFIXES = ['_profiler'];
+
+    /** Route name Symfony gives a firewall's logout path that is not a route of the application: + firewall name. */
+    public const LOGOUT_ROUTE_PREFIX = '_logout_';
+
+    /** Query value that ends an impersonation (`switch_user` default parameter). */
+    private const SWITCH_USER_PARAMETER = '_switch_user';
+
+    private const SWITCH_USER_EXIT = '_exit';
 
     /** `kernel.request` priority: after the firewall (8) and the session registry checks (6). */
     public const PRIORITY = 5;
@@ -91,14 +111,33 @@ final readonly class PausedAccountListener
         if (!$event->isMainRequest() || !$this->isBehindSecuredFirewall($request)) {
             return;
         }
-        $user = $this->tokens->getToken()?->getUser();
+        $token = $this->tokens->getToken();
+        $users = [$token?->getUser()];
+        if ($token instanceof SwitchUserToken) {
+            if ($request->query->get(self::SWITCH_USER_PARAMETER) === self::SWITCH_USER_EXIT) {
+                return;
+            }
+            $users[] = $token->getOriginalToken()->getUser();
+        }
+        foreach ($users as $user) {
+            if ($this->gate($event, $request, $user)) {
+                return;
+            }
+        }
+    }
+
+    /**
+     * Gates the request for one account; true when it answered the request.
+     */
+    private function gate(RequestEvent $event, Request $request, mixed $user): bool
+    {
         if (!$user instanceof PausableAccountInterface) {
-            return;
+            return false;
         }
         $profile  = $this->profiles->resolveForObject($user);
         $settings = $profile?->accountPause;
         if (!$profile instanceof ProfileSettings || !$settings instanceof AccountPauseSettings || !$settings->enabled) {
-            return;
+            return false;
         }
         $status = $this->pauses->status($user);
         if ($status->isEnded()) {
@@ -106,13 +145,15 @@ final readonly class PausedAccountListener
                 $this->pauses->endIfExpired($user);
             }
 
-            return;
+            return false;
         }
         if (!$status->isPaused() || $this->isAllowed($request, $settings, $profile->name)) {
-            return;
+            return false;
         }
         $this->dispatcher?->dispatch(new PausedRequestBlockedEvent((string) $this->store->idOf($user), $profile->name, $this->route($request)));
         $event->setResponse($this->blocked($request, $settings, $status->pausedUntil));
+
+        return true;
     }
 
     public function onKernelException(ExceptionEvent $event): void
@@ -138,21 +179,39 @@ final readonly class PausedAccountListener
     private function isAllowed(Request $request, AccountPauseSettings $settings, string $profile): bool
     {
         $route    = $this->route($request);
+        $firewall = $this->security?->getFirewallConfig($request)?->getName();
         $decision = $this->policy?->isAllowedWhilePaused(new PausedRequest(
             $route,
             $request->getPathInfo(),
             $request->getMethod(),
-            $this->security?->getFirewallConfig($request)?->getName(),
+            $firewall,
             $profile,
         ));
         if ($decision !== null) {
             return $decision;
         }
-        if ($route !== null && (str_starts_with($route, '_') || $route === $settings->redirectRoute || in_array($route, $this->bundleRoutes, true) || in_array($route, $settings->allowedRoutes, true))) {
+        if ($route !== null && ($this->isFrameworkRoute($route, $firewall) || $route === $settings->redirectRoute || in_array($route, $this->bundleRoutes, true) || in_array($route, $settings->allowedRoutes, true))) {
             return true;
         }
 
         return $this->controllerAllows($request->attributes->get('_controller'));
+    }
+
+    /**
+     * The exact framework routes (audit QUA-1): never every `_…` name, API Platform names its operations `_api_*`.
+     */
+    private function isFrameworkRoute(string $route, ?string $firewall): bool
+    {
+        if (in_array($route, self::FRAMEWORK_ROUTES, true) || ($firewall !== null && $route === self::LOGOUT_ROUTE_PREFIX . $firewall)) {
+            return true;
+        }
+        foreach (self::FRAMEWORK_ROUTE_PREFIXES as $prefix) {
+            if (str_starts_with($route, $prefix)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

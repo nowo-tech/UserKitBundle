@@ -78,7 +78,7 @@ final class AccountPauseRaceTest extends LoadTestCase
 
     private function bootWith(): Member
     {
-        $this->boot(['sessions' => ['enabled' => true], 'account_pause' => ['enabled' => true]]);
+        $this->boot(['sessions' => ['enabled' => true, 'remember_me_epoch' => ['enabled' => true]], 'account_pause' => ['enabled' => true]]);
         $dispatcher = $this->container()->get('event_dispatcher');
         self::assertInstanceOf(EventDispatcherInterface::class, $dispatcher);
         foreach ([AccountPausedEvent::class, AccountResumedEvent::class, AccountPauseEndedEvent::class] as $event) {

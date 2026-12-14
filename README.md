@@ -22,6 +22,16 @@ This bundle is **FrankenPHP worker mode friendly**.
       <br /><sub>Sign out another session — it is signed out on its next request</sub>
     </td>
   </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/images/demo/pause-account.webp" alt="Pause my account page with the 7, 30 and 90 day choices, the Pause my account button first and Cancel" />
+      <br /><sub>"Pause my account" (1.25.0, opt-in) — every session is signed out</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/images/demo/pause-resume.webp" alt="Account paused page showing when the pause ends, with the Resume my account button" />
+      <br /><sub>A paused account signs in to this page and can resume</sub>
+    </td>
+  </tr>
 </table>
 
 ## Features

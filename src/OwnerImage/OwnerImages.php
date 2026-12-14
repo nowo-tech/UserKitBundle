@@ -234,10 +234,8 @@ final readonly class OwnerImages implements OwnerImagesInterface
     }
 
     /**
-     * @throws OwnerImageRefused
-     */
-    /**
      * @throws AccountPausedException (1.25.0) when the actor's account is paused
+     * @throws OwnerImageRefused
      */
     private function writable(object $actor, string $kind, string $subjectId): OwnerImageKind
     {

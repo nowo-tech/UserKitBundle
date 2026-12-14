@@ -363,6 +363,8 @@ host checklist are in [Usage](USAGE.md#account-pause-1250).
 nowo_user_kit:
     sessions:
         enabled: true                   # or alias your own SessionInvalidatorInterface
+        remember_me_epoch:
+            enabled: true               # required when a firewall uses remember_me
     profiles:
         default:
             user_class: App\Entity\User  # implements PausableAccountInterface (PausableAccountTrait)
@@ -376,16 +378,18 @@ nowo_user_kit:
 | --- | --- | --- |
 | `enabled` | `false` | Enable the pause for this profile |
 | `durations` | `[7, 30, 90]` | Lengths offered, in days: from 1 to 3650, unique, at least one. A pause ends exactly `days × 24 h` later (UTC) |
-| `allowed_routes` | `[]` | Extra routes a paused account may reach. Always allowed: the bundle's pause pages, `redirect_route`, framework routes (`_…`), and controllers marked `#[AllowedWhilePaused]` |
+| `allowed_routes` | `[]` | Extra routes a paused account may reach. Always allowed: the bundle's pause pages, `redirect_route`, the framework routes `_wdt`, `_wdt_stylesheet`, `_preview_error`, `_profiler*` and the firewall's `_logout_<firewall>` (an exact list: other `_…` routes such as API Platform's `_api_*` are gated), and controllers marked `#[AllowedWhilePaused]` |
 | `redirect_route` | `nowo_user_kit_account_pause_resume` | Where a blocked HTML request goes (303). Without the bundle pages, name a route of yours |
 | `api_path_prefixes` | `['/api/']` | Paths answered with a 403 `application/problem+json` (code `PAUSE_001`). Requests that accept or send JSON get the same answer. Each prefix must start with `/` |
-| `block_sign_in` | `false` | Refuse sign-in while paused (`AccountPausedAuthException`, message key `account_pause.sign_in_blocked`). Needs `account_status.enabled` |
+| `block_sign_in` | `false` | Refuse sign-in while paused (`AccountPausedAuthException`, message key `account_pause.sign_in_blocked`), checked only after the credentials are verified: a wrong password gets the generic answer. Needs `account_status.enabled` |
 | `lazy_end` | `true` | Clear the columns of an ended pause on the account's first request after the end (one `AccountPauseEndedEvent`) |
 
 The container build fails in these cases:
 
 - The pause is enabled with neither the session registry nor an invalidator of your own (the default invalidator is a
   no-op).
+- A firewall uses `remember_me` and the remember-me epoch is off (`sessions.remember_me_epoch.enabled: false`): its
+  cookies would sign the paused account back in.
 - `block_sign_in` is set without `account_status`.
 - `account_pause_ui.require_recent_auth` is set without a `RecentAuthenticationCheckerInterface` service.
 

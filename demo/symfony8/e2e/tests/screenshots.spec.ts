@@ -34,4 +34,24 @@ test.describe('User Kit screenshots', () => {
 
     await other.context.close();
   });
+
+  test('pause-account and pause-resume — "Pause my account", then the resume page of the paused account', async ({ page }) => {
+    await login(page);
+    await page.goto('/account/pause');
+    await expect(page.getByTestId('nowo-user-kit-account-pause')).toBeVisible();
+    await waitForWebProfiler(page);
+    await page.screenshot({ path: resolve(outDir, 'pause-account.png') });
+
+    await page.getByRole('radio').first().check();
+    await page.getByRole('button', { name: 'Pause my account' }).click();
+    await page.getByLabel('Email').fill('demo@user-kit.test');
+    await page.getByLabel('Password').fill('demo');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByTestId('nowo-user-kit-account-resume')).toBeVisible();
+    await waitForWebProfiler(page);
+    await page.screenshot({ path: resolve(outDir, 'pause-resume.png') });
+
+    await page.getByRole('button', { name: 'Resume my account' }).click();
+    await expect(page.getByTestId('demo-sessions-link')).toBeVisible();
+  });
 });

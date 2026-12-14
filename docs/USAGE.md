@@ -1273,7 +1273,8 @@ These always answer while the account is paused:
 
 - the bundle's pause pages;
 - `redirect_route`;
-- framework routes (`_wdt`, `_profiler`, `_error`…).
+- the framework routes `_wdt`, `_wdt_stylesheet`, `_preview_error`, `_profiler*` and the firewall's `_logout_<firewall>`. This is an exact list: other routes whose name starts with `_`, such as
+  API Platform's `_api_*` operations, are gated like any other.
 
 You can allow more routes in three ways:
 
@@ -1307,6 +1308,9 @@ Cache-Control: no-store, private
  "code": "PAUSE_001", "pausedUntil": "2026-11-08T10:00:00+00:00"}
 ```
 
+During an impersonation (`switch_user`) both accounts are gated: an administrator whose own account is paused reaches
+only the allowed routes and `?_switch_user=_exit`.
+
 ### Guarding your own writes
 
 Profile changes must be refused while paused. UserKit's own owner images already refuse a paused actor. Guard your
@@ -1319,6 +1323,11 @@ $this->pauseGuard->assertActive($user); // AccountPausedException (PAUSE_001), a
 ```
 
 Or use the voter attribute: `#[IsGranted('ACCOUNT_ACTIVE')]` / `is_granted('ACCOUNT_ACTIVE')`.
+
+Use the guard for the acting account (the signed-in user, or the actor of a message). For another account it still
+refuses, but the exception carries no end date, so an answer never shows when someone else's pause ends. The voter
+abstains when the subject is not an account (`is_granted('ACCOUNT_ACTIVE', $post)` is denied unless another voter
+grants it).
 
 `AccountPauseManagerInterface` gives:
 
@@ -1334,6 +1343,15 @@ Or use the voter attribute: `#[IsGranted('ACCOUNT_ACTIVE')]` / `is_granted('ACCO
   commit.
 - **Other members keep their access.** UserKit changes nothing outside the user row. If your plans or memberships
   should show the account as paused, or should not notify it, use the events.
+- **Remember me.** A firewall with `remember_me` needs `sessions.remember_me_epoch.enabled: true`; otherwise the
+  container build fails, because the cookies would sign the paused account back in on other devices.
+- **Users the gate does not see.** The gate only checks token users that implement `PausableAccountInterface`. A
+  firewall whose token user is something else (a JWT payload, a DTO, an in-memory user) is not gated: guard those
+  APIs yourself (`AccountPauseGuard` with the loaded account, or `statusById()`).
+- **Sub-requests are not gated.** Only main requests go through the gate. An allowed page must not embed fragments
+  (`render(controller(...))`, ESI) that write.
+- **Failed revocation.** If the session revocation fails after the pause is stored, the failure is logged (`error`) and
+  the request still signs its own browser out. Pausing again (409 `PAUSE_002`) runs the revocation again.
 - **Worker mode** (FrankenPHP without kernel reset): the pause status is read from the user row on every request and
   never cached. Keep clearing your entity manager between requests (the usual worker setup) so a pause written by
   another worker is seen.

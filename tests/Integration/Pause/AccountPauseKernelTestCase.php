@@ -12,6 +12,7 @@ use Nowo\UserKitBundle\Pause\Event\AccountPauseEndedEvent;
 use Nowo\UserKitBundle\Pause\Event\AccountResumedEvent;
 use Nowo\UserKitBundle\Pause\Event\PausedRequestBlockedEvent;
 use Nowo\UserKitBundle\Sessions\Entity\UserSession;
+use Nowo\UserKitBundle\Sessions\Epoch\Entity\UserSessionEpoch;
 use Nowo\UserKitBundle\Tests\Integration\Pause\Fixtures\AllowedInvokable;
 use Nowo\UserKitBundle\Tests\Integration\Pause\Fixtures\PauseEventLog;
 use Nowo\UserKitBundle\Tests\Integration\Pause\Fixtures\PauseTestController;
@@ -39,8 +40,8 @@ abstract class AccountPauseKernelTestCase extends SessionsKernelTestCase
     protected function bootPause(array $pause = [], array $ui = [], array $sessions = [], array $userKit = [], ?Closure $services = null): SessionsTestKernel
     {
         return $this->boot(
-            // A pause lasts days: sessions must outlive it in these tests.
-            array_replace_recursive(['idle_lifetime' => 400 * 86400], $sessions),
+            // A pause lasts days: sessions must outlive it in these tests. The remember_me firewall needs the epoch.
+            array_replace_recursive(['idle_lifetime' => 400 * 86400, 'remember_me_epoch' => ['enabled' => true]], $sessions),
             $userKit + [
                 'account_pause'    => array_replace_recursive(['enabled' => true, 'allowed_routes' => ['account_delete']], $pause),
                 'account_pause_ui' => array_replace_recursive(['enabled' => true], $ui),
@@ -81,17 +82,22 @@ abstract class AccountPauseKernelTestCase extends SessionsKernelTestCase
      *
      * @param array<string, mixed> $sessions
      * @param array<string, mixed> $userKit
-     * @param array{remember_me?: array<string, mixed>, back_firewall?: bool, catch_all?: bool} $options
+     * @param array{remember_me?: array<string, mixed>, no_remember_me?: bool, back_firewall?: bool, catch_all?: bool} $options
      */
     protected function boot(array $sessions = [], array $userKit = [], bool $debug = false, ?Closure $services = null, ?Closure $routes = null, array $options = []): SessionsTestKernel
     {
-        $config       = $userKit + ['sessions' => array_replace_recursive(['enabled' => true, 'web_ui' => ['enabled' => true]], $sessions)];
+        $config = $userKit + ['sessions' => array_replace_recursive(['enabled' => true, 'web_ui' => ['enabled' => true]], $sessions)];
+        if ($config['sessions']['enabled'] !== true) {
+            // Without the registry there is no remember-me epoch: the firewall must not offer remember_me (QUA-3).
+            $options += ['no_remember_me' => true];
+        }
         $this->kernel = new SessionsTestKernel(md5(serialize([$config, $debug, $options, static::class, $this->name()])), $config, $routes, [], $debug, $services, $options);
         $this->kernel->boot();
         $em      = $this->em();
         $classes = [$em->getClassMetadata(Member::class)];
         if ($config['sessions']['enabled'] === true) {
             $classes[] = $em->getClassMetadata(UserSession::class);
+            $classes[] = $em->getClassMetadata(UserSessionEpoch::class);
         }
         (new SchemaTool($em))->createSchema($classes);
 

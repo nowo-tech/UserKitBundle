@@ -187,13 +187,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     `sweep()`), `AccountPauseGuard::assertActive()` (`PAUSE_001`), voter attribute `ACCOUNT_ACTIVE`, and the store
     port `AccountPauseStoreInterface` for DDD hosts (default: Doctrine, conditional DQL `UPDATE`s by id).
   - Pausing revokes every session of the account, the current one included, through the session registry (reason
-    `account_changed` with custom reason `account_paused`, remember-me epoch bumped) or through a host
-    `SessionInvalidatorInterface`. The container build fails when the pause is enabled with neither of them.
+    `account_changed` with custom reason `account_paused`) or through a host `SessionInvalidatorInterface`. The
+    container build fails when the pause is enabled with neither of them, or when a firewall uses `remember_me`
+    without `sessions.remember_me_epoch.enabled` (its cookies would sign the account back in).
   - Request gate: while paused, the owner may still sign in, but only allowed routes answer. Allowed routes are the
-    bundle pause pages, `allowed_routes`, controllers marked `#[AllowedWhilePaused]`, and the host
-    `PausedRequestPolicyInterface`. Every other route gets 303 to the resume page (HTML) or a 403
+    bundle pause pages, `allowed_routes`, controllers marked `#[AllowedWhilePaused]`, the host
+    `PausedRequestPolicyInterface`, and an exact list of framework routes (`_wdt`, `_profiler*`, `_preview_error`,
+    the firewall's `_logout_<firewall>`). Impersonations are gated by both accounts. Every other route gets 303 to the resume page (HTML) or a 403
     `application/problem+json` answer with code `PAUSE_001` and `pausedUntil` (API).
-  - Optional `block_sign_in`, which refuses sign-in while paused.
+  - Optional `block_sign_in`, which refuses sign-in while paused, after the credentials are verified.
   - Events, dispatched after commit and only by the write that changed the row: `AccountPausedEvent`,
     `AccountResumedEvent`, `AccountPauseEndedEvent`, and `PausedRequestBlockedEvent`.
   - A second pause is refused: 409 `PAUSE_002`.

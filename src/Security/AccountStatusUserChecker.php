@@ -23,7 +23,8 @@ use Symfony\Component\Security\Core\User\UserInterface;
  * those paths invoke pre-auth only.
  *
  * 1.25.0: a paused account signs in like any other (the request gate limits what it reaches), unless its profile sets
- * `account_pause.block_sign_in: true`, then {@see AccountPausedAuthException} refuses the sign-in.
+ * `account_pause.block_sign_in: true`, then {@see AccountPausedAuthException} refuses the sign-in. That check runs only
+ * after authentication (audit QUA-4), so a wrong password never reveals that an account is paused.
  */
 final readonly class AccountStatusUserChecker implements UserCheckerInterface
 {
@@ -51,6 +52,24 @@ final readonly class AccountStatusUserChecker implements UserCheckerInterface
     public function checkPostAuth(UserInterface $user, ?TokenInterface $token = null): void
     {
         $this->assertAccountEnabled($user);
+        $this->assertNotPausedWhenBlocked($user);
+    }
+
+    /**
+     * 1.25.0, `account_pause.block_sign_in`: after the credentials were verified only.
+     */
+    private function assertNotPausedWhenBlocked(UserInterface $user): void
+    {
+        $profile = $this->registry->resolveForObject($user);
+        if (!$profile instanceof ProfileSettings || !$profile->accountStatusEnabled || $profile->accountPause?->blockSignIn !== true) {
+            return;
+        }
+        if ($this->pauses?->status($user)->isPaused() === true) {
+            $exception = new AccountPausedAuthException();
+            $exception->setUser($user);
+
+            throw $exception;
+        }
     }
 
     private function assertAccountEnabled(UserInterface $user): void
@@ -61,13 +80,6 @@ final readonly class AccountStatusUserChecker implements UserCheckerInterface
         }
 
         if ($this->isAccountEnabled($user, $profile->enabledField)) {
-            if ($profile->accountPause?->blockSignIn === true && $this->pauses?->status($user)->isPaused() === true) {
-                $exception = new AccountPausedAuthException();
-                $exception->setUser($user);
-
-                throw $exception;
-            }
-
             return;
         }
 

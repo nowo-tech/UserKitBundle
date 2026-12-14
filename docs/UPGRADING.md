@@ -94,7 +94,8 @@ To offer the pause (see [Usage](USAGE.md#account-pause-1250) and [Configuration]
    - Index `paused_until` only if you run `nowo:user-kit:pause:sweep` on a large table.
 2. **Sessions.** Pausing signs the account out everywhere. Enable the session registry (`sessions.enabled: true`)
    or alias your own `SessionInvalidatorInterface`. Otherwise the container build fails with "revokes every session of
-   a paused account".
+   a paused account". If a firewall uses `remember_me`, also enable `sessions.remember_me_epoch` (and create its
+   `user_kit_session_epoch` table); otherwise the build fails, because the cookies would sign the account back in.
 3. **Configuration.** Set `profiles.<name>.account_pause.enabled: true`. If you want the bundle pages, also set
    `account_pause_ui.enabled: true` and import the routes (type `nowo_user_kit_account_pause`).
 4. **Your own tokens.** Revoke API tokens, OAuth refresh tokens and trusted devices from `AccountPausedEvent`. The

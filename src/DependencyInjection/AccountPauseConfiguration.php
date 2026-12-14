@@ -47,7 +47,7 @@ final class AccountPauseConfiguration
                     ->end()
                 ->end()
                 ->arrayNode('allowed_routes')
-                    ->info('Routes a paused account may still reach (account deletion, data export, legal pages…), besides the bundle\'s pause pages, redirect_route, framework routes (_…), the firewall\'s logout and sign-in, and controllers marked #[AllowedWhilePaused].')
+                    ->info('Routes a paused account may still reach (account deletion, data export, legal pages…), besides the bundle\'s pause pages, redirect_route, the framework routes _wdt, _wdt_stylesheet, _preview_error, _profiler* and _logout_<firewall> (other _… routes, e.g. API Platform\'s _api_*, are gated), and controllers marked #[AllowedWhilePaused]. The firewall\'s own logout and sign-in check paths answer before the gate.')
                     ->scalarPrototype()->cannotBeEmpty()->end()
                     ->defaultValue([])
                 ->end()

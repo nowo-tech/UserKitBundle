@@ -51,8 +51,8 @@ final class SessionsTestKernel extends Kernel
      * @param array<string, mixed> $userKit `nowo_user_kit` configuration
      * @param Closure(RoutingConfigurator): void|null $routes routes (null = the bundle loader + the test pages)
      * @param list<string> $without bundles / features to leave out (twig)
-     * @param array{remember_me?: array<string, mixed>, back_firewall?: bool, catch_all?: bool, database_url?: string|null, registry_manager?: bool} $options extra `remember_me` options of the
-     *                                                                                                                                                        main firewall; a second stateful firewall with its own context under /back; another database than SQLite; the registry on its own connection and entity manager (`registry`)
+     * @param array{remember_me?: array<string, mixed>, no_remember_me?: bool, back_firewall?: bool, catch_all?: bool, database_url?: string|null, registry_manager?: bool} $options extra `remember_me` options of the
+     *                                                                                                                                                                               main firewall; a second stateful firewall with its own context under /back; another database than SQLite; the registry on its own connection and entity manager (`registry`)
      */
     public function __construct(
         private readonly string $id,
@@ -232,10 +232,12 @@ final class SessionsTestKernel extends Kernel
                 'form_login' => ['login_path' => '/back/login', 'check_path' => '/back/login', 'enable_csrf' => false, 'default_target_path' => '/back/page'],
             ]] : []) + [
                 'main' => [
-                    'lazy'        => true,
-                    'provider'    => 'members',
-                    'form_login'  => ['login_path' => '/login', 'check_path' => '/login', 'enable_csrf' => false, 'default_target_path' => '/page'],
+                    'lazy'       => true,
+                    'provider'   => 'members',
+                    'form_login' => ['login_path' => '/login', 'check_path' => '/login', 'enable_csrf' => false, 'default_target_path' => '/page'],
+                ] + (($this->options['no_remember_me'] ?? false) ? [] : [
                     'remember_me' => ['secret' => 'test-secret'] + ($this->options['remember_me'] ?? []),
+                ]) + [
                     'logout'      => ['path' => '/logout'],
                     'switch_user' => true,
                 ],
