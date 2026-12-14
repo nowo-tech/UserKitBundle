@@ -7,17 +7,21 @@ namespace Nowo\UserKitBundle\Tests\Integration\Sessions\Fixtures;
 use Doctrine\ORM\Mapping as ORM;
 use Nowo\UserKitBundle\Model\AccountStatusInterface;
 use Nowo\UserKitBundle\Model\EnabledUserTrait;
+use Nowo\UserKitBundle\Model\PausableAccountInterface;
+use Nowo\UserKitBundle\Model\PausableAccountTrait;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 
 /**
- * Profile user of the session registry tests (generated integer id, roles, plaintext password).
+ * Profile user of the session registry tests (generated integer id, roles, plaintext password; pausable since 1.25.0,
+ * which changes nothing while `account_pause` is off).
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'user_kit_test_member')]
-class Member implements UserInterface, PasswordAuthenticatedUserInterface, AccountStatusInterface
+class Member implements UserInterface, PasswordAuthenticatedUserInterface, AccountStatusInterface, PausableAccountInterface
 {
     use EnabledUserTrait;
+    use PausableAccountTrait;
 
     /**
      * @param list<string> $roles

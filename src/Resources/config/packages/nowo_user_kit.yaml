@@ -56,6 +56,15 @@ nowo_user_kit:
             access_roles: [ROLE_USER]
             manage_roles: [ROLE_ADMIN]
 
+    # Account pause pages (1.25.0): "Pause my account" and the resume page (import the nowo_user_kit_account_pause
+    # route loader). Needs a profile with account_pause.enabled.
+    account_pause_ui:
+        enabled: false
+        path: /account/pause
+        # Ask your RecentAuthenticationCheckerInterface service before pausing.
+        require_recent_auth: false
+        after_resume_path: /
+
     profiles:
         default:
             # FQCN of the application user entity (required unless nowo_auth_kit.user_class is set).
@@ -78,6 +87,23 @@ nowo_user_kit:
                 online_threshold: 300
                 # Minimum seconds between DB writes for last activity (minimum: 0).
                 update_throttle: 30
+
+            account_pause:
+                # Self-service pause (1.25.0). Needs PausableAccountTrait on the user class and the session registry
+                # (sessions.enabled) or your own SessionInvalidatorInterface.
+                enabled: false
+                # Pause lengths offered, in days; a pause ends exactly days x 24 h later (UTC).
+                durations: [7, 30, 90]
+                # Routes a paused account may still reach (account deletion, data export, legal pages...).
+                allowed_routes: []
+                # Blocked HTML requests are redirected here (303); default: the bundle's resume page.
+                redirect_route: nowo_user_kit_account_pause_resume
+                # Answered with a 403 problem (code PAUSE_001) instead of a redirect.
+                api_path_prefixes: ['/api/']
+                # Refuse sign-in while paused (the owner then cannot resume online).
+                block_sign_in: false
+                # Clear an ended pause on the account's first request after the end.
+                lazy_end: true
 
         # Example second profile (uncomment and adjust user_class as needed):
         # admin:

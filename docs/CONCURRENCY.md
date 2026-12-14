@@ -26,10 +26,11 @@ retries, named locks, what happens to your entity manager) are in [HIGH-LOAD](HI
 | Last activity (`kernel.request`) | One DQL `UPDATE`, throttled, autocommit, retried | Moves forward only (`WHERE column IS NULL OR column < :value`) | Failures logged, never fail the request (best-effort timestamp) |
 | Owner images (`OwnerImagesInterface::upload()` / `remove()`) | Pointer row in one transaction (a savepoint inside yours) under a named lock of the kind and subject; previous file deleted after the outermost commit | Named lock plus `LockingOwnerImagePointerStoreInterface::replace()` (locking read); unique (kind, subject) plus catch | 409 + `CONFLICT_001` (the new file stays an orphan StorageKit purges). A look-alike subject: `UserKitConflict` (domain 409) |
 | Session purge command (`nowo:user-kit:sessions:purge`) | Batches of `DELETE … WHERE id IN (…)` in autocommit (`--batch-size`) | Idempotent; small batches | Console error; run it again |
+| Account pause: pause, resume, lazy end, sweep (1.25.0, `AccountPauseManagerInterface`) | One conditional DQL `UPDATE` of the user row each (`UserKitTransactionRunner::statement()`, retried 3 times; inside your transaction, never replayed). The loaded entity gets the values without a flush | Predicate on `paused_until` (`IS NULL OR <= :now` to pause, `> :now` to resume, `<= :now` to end): the row lock serialises two writers, and only the one that changed the row dispatches its event | Lost race: `PAUSE_002` (409) for a pause, `false` for a resume or an end. Lock wait or deadlock: 409 + `CONFLICT_001` |
 | UI preferences, profile settings, product tour | Your application's own flush (fields of your user entity) | Yours | Yours |
 
-Side effects (the revocation events, a deleted owner image file, the revocation marks in the cache) run after the
-outermost commit through the commit queue when a transaction is open, else right after the statement.
+Side effects (the revocation events, a deleted owner image file, the revocation marks in the cache, the session
+revocation and the events of a pause) run after the outermost commit through the commit queue when a transaction is open, else right after the statement.
 
 ## Conflict codes
 
@@ -109,7 +110,11 @@ replayed.
 - **Load readiness** (required): `tests/Load` on MySQL 8.4, MariaDB 11.4 and PostgreSQL 16, each with DBAL 4 and DBAL 3,
   two connections on one server: deadlock in the erasure's nested flush, lock waits, first-row races inside a
   transaction, two-process sign-ins under a limit, a sign-in past the lock wait (409 + `CONFLICT_001`), an eviction
-  committed before a lock wait (409 + `CONFLICT_002`, no `Retry-After`), two parallel uploads of one subject.
+  committed before a lock wait (409 + `CONFLICT_002`, no `Retry-After`), two parallel uploads of one subject, and
+  since 1.25.0 the account pause races (`AccountPauseRaceTest`): a second pause that waited for the first is refused
+  (no event), a resume that raced a pause takes one of the two orders (MySQL / MariaDB re-read the committed row,
+  PostgreSQL skips a row its snapshot did not match) with the row and the events agreeing, and the lazy end that lost
+  to the sweep dispatches nothing.
 - **Session transactions on PostgreSQL, MySQL and MariaDB** (required).
 - `tests/Unit/Transaction/ConflictCodeTest.php`: every lock-conflict kind gives `CONFLICT_001` + 409 + `Retry-After`,
   and `CONFLICT_002` without it after a commit; a unique violation is never a conflict.

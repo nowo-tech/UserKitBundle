@@ -544,6 +544,9 @@ jobs:
       - name: Igor worker-state audit (REQ-CS-008, FrankenPHP worker mode without kernel reset)
         run: composer igor --no-interaction
 
+      - name: Deptrac layer dependencies (REQ-ARCH-002; no violations, no uncovered dependencies, no unassigned classes)
+        run: composer deptrac --no-interaction
+
   coverage:
     name: Code Coverage
     runs-on: ubuntu-latest

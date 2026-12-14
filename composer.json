@@ -70,6 +70,7 @@
         "twig/twig": "^3.12"
     },
     "require-dev": {
+        "deptrac/deptrac": "^4.7.2",
         "friendsofphp/php-cs-fixer": "^3.0",
         "igor-php/igor-php": "^0.10.0 || ^0.11.0 || ^0.12.0",
         "league/flysystem-memory": "^3.29",
@@ -116,7 +117,8 @@
     "archive": {
         "exclude": [
             "/demo",
-            "/.cursor"
+            "/.cursor",
+            "/deptrac.yaml"
         ]
     },
     "scripts": {
@@ -131,10 +133,15 @@
             "@cs-check",
             "@test"
         ],
-        "igor": "igor-php --no-agent ."
+        "igor": "igor-php --no-agent .",
+        "deptrac": [
+            "deptrac analyse --no-progress --fail-on-uncovered --report-uncovered",
+            "deptrac debug:unassigned"
+        ]
     },
     "scripts-descriptions": {
-        "igor": "Run Igor FrankenPHP worker-state audit (REQ-CS-008)"
+        "igor": "Run Igor FrankenPHP worker-state audit (REQ-CS-008)",
+        "deptrac": "Check the layer dependencies of src/ with Deptrac; fail on violations, uncovered dependencies and unassigned classes (REQ-ARCH-002)"
     },
     "suggest": {
         "nowo-tech/storage-kit-bundle": "^1.6.1 || ^2.0: default storage of owner_images (profile pictures, organization logos)"

@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Nowo\UserKitBundle\Profile;
 
+use Nowo\UserKitBundle\Pause\AccountPauseSettings;
+
+use function is_array;
+
 /**
  * Immutable settings of one configured profile.
  */
@@ -13,6 +17,7 @@ final readonly class ProfileSettings
      * Creates the settings of one profile.
      *
      * @param class-string $userClass
+     * @param AccountPauseSettings|null $accountPause Since 1.25.0: `account_pause` of the profile (null: not configured, off)
      */
     public function __construct(
         public string $name,
@@ -24,6 +29,7 @@ final readonly class ProfileSettings
         public string $lastActivityField,
         public int $onlineThreshold,
         public int $updateThrottle,
+        public ?AccountPauseSettings $accountPause = null,
     ) {
     }
 
@@ -47,6 +53,7 @@ final readonly class ProfileSettings
             lastActivityField: $config['last_activity']['field'],
             onlineThreshold: $config['last_activity']['online_threshold'],
             updateThrottle: $config['last_activity']['update_throttle'],
+            accountPause: isset($config['account_pause']) && is_array($config['account_pause']) ? AccountPauseSettings::fromConfig($config['account_pause']) : null,
         );
     }
 }

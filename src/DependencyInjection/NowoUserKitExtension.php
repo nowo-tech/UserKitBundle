@@ -71,6 +71,7 @@ final class NowoUserKitExtension extends Extension implements PrependExtensionIn
 
         SessionsLoader::prepend($container);
         OwnerImagesLoader::prepend($container);
+        AccountPauseLoader::prepend($container);
     }
 
     /**
@@ -128,6 +129,7 @@ final class NowoUserKitExtension extends Extension implements PrependExtensionIn
         // Audit QJ-M1: the bare identifier is a subject id for one user class only; with several profiles, configure it.
         $profileUserClass = count($profiles) === 1 ? (string) $defaultProfile['user_class'] : null;
         OwnerImagesLoader::load($container, $config['owner_images'], $config['twig'], $config['personal_data']['enabled'], $profileUserClass);
+        AccountPauseLoader::load($container, $registry, $config['account_pause_ui'], $config['personal_data']['enabled']);
         if ($config['personal_data']['enabled'] && !$container->hasDefinition(CommitQueue::class)) {
             // 1.22.0: AccountErasedEvent waits for the outermost commit of the application's transaction, also without the
             // session registry and the owner images.

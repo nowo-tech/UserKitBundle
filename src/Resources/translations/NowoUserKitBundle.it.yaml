@@ -12,6 +12,7 @@ sessions:
         account_disabled: 'Sei stato disconnesso perché il tuo account è stato disattivato.'
         account_changed: 'Sei stato disconnesso perché i tuoi accessi sono cambiati.'
         expired: 'Sei stato disconnesso dopo un periodo di inattività.'
+        account_paused: 'Sei stato disconnesso perché il tuo account è stato messo in pausa. Accedi per riattivarlo.'
     limit:
         rejected: 'Hai già effettuato l’accesso su %count% dispositivi, il massimo per il tuo account. Esci prima da uno di essi.'
     current: 'Questa sessione'
@@ -62,3 +63,22 @@ owner_image:
         off: 'Il caricamento delle immagini non è disponibile al momento.'
         limit: 'È stato raggiunto il limite di archiviazione.'
         storage: 'Impossibile salvare l''immagine. Riprova più tardi.'
+account_pause:
+    sign_in_blocked: 'Questo account è in pausa.'
+    pause:
+        title: 'Metti in pausa il mio account'
+        intro: 'Mentre il tuo account è in pausa vieni disconnesso ovunque. Puoi accedere in qualsiasi momento per riattivarlo prima o per eliminarlo; tutto il resto rimane bloccato fino alla fine della pausa. Gli altri membri mantengono l''accesso a ciò che condividi con loro.'
+        days:
+            label: 'Metti in pausa per'
+            choice: '{1} 1 giorno|]1,Inf[ %count% giorni'
+        submit: 'Metti in pausa il mio account'
+    resume:
+        title: 'Il tuo account è in pausa'
+        intro: 'Il tuo account è in pausa fino al %until%. Riattivalo ora per usarlo di nuovo, oppure attendi la fine della pausa.'
+        submit: 'Riattiva il mio account'
+    flash:
+        paused: 'Il tuo account è in pausa fino al %until%. Accedi quando vuoi per riattivarlo.'
+        resumed: 'Bentornato: il tuo account è di nuovo attivo.'
+    error:
+        duration: 'Scegli una delle durate proposte.'
+        recent_auth: 'Conferma di nuovo la tua identità prima di mettere in pausa l''account.'

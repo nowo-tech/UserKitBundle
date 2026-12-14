@@ -7,6 +7,7 @@
 - [Threat model](#threat-model)
 - [Look-alike session owners (fixed in 1.16.1)](#look-alike-session-owners-fixed-in-1161)
 - [Owner images (1.18)](#owner-images-118)
+- [Account pause (1.25)](#account-pause-125)
 - [Logging](#logging)
 - [CSRF (REQ-SEC-005)](#csrf-req-sec-005)
 - [Dependencies](#dependencies)
@@ -157,6 +158,33 @@ checks:
 - **Tests.** `tests/Integration/OwnerImage/*` (polyglot, bomb, SVG / GIF, access, download read check, look-alikes on
   MySQL / MariaDB / PostgreSQL in CI) and StorageKit's `SquareImageProcessorTest`.
 
+## Account pause (1.25)
+
+Opt-in (`account_pause`). It touches sign-in and authorization, so it is audited before every release that changes it.
+
+- **Self-service only.** The pause and resume pages serve only the signed-in owner, and their URLs carry no user id.
+  `pause()` and `resume()` refuse any actor other than the user (same class, same id, compared exactly). Admins use
+  `account_status` (disable).
+- **Every session is revoked.** That includes the current session, the remember-me cookies (epoch bump) and every
+  other device. The container build fails when neither the session registry nor an invalidator of the host can do
+  this, so a pause never leaves a session alive. API tokens, OAuth refresh tokens and trusted devices are the host's:
+  the host revokes them from `AccountPausedEvent`.
+- **Fail closed.** While paused, every route is blocked unless it is explicitly allowed (the bundle pages,
+  `allowed_routes`, `#[AllowedWhilePaused]`, the host policy). A controller whose attribute cannot be read is blocked.
+  Blocked answers are `private, no-store`.
+- **Exact end.** The end is an instant in UTC, computed from the clock on every read. Nothing is cached between
+  requests (worker mode), and a pause that ended is never "still paused" because a cron job did not run.
+- **One effect per race.** Every write is a conditional `UPDATE` of the user's row. Only the write that changed the
+  row dispatches an event, so a double submit cannot pause twice or extend a pause (409 `PAUSE_002`).
+- **CSRF.** Both POST forms are FormKit CSRF forms, validated server-side (403 on a bad token). The duration is a choice
+  among the configured values, never free input.
+- **Optional re-authentication.** `account_pause_ui.require_recent_auth` asks the host's
+  `RecentAuthenticationCheckerInterface` before pausing.
+- **Disabled wins.** `AccountStatusUserChecker` checks `enabled` first. `block_sign_in` only adds a refusal for a paused
+  account; it never lets a disabled account in.
+- **Tests.** `tests/Integration/Pause/*` (gate, pages, CSRF, events, sessions), `tests/Unit/Pause/*`, and the
+  two-connection races in `tests/Load/AccountPauseRaceTest.php` (MySQL / MariaDB / PostgreSQL in CI).
+
 ## Logging
 
 `LastActivitySubscriber` logs a `warning` with the exception class and message when the timestamp cannot be stored; no
@@ -167,7 +195,8 @@ through events (`UserSessionStartedEvent`, `UserSessionsRevokedEvent`, `SessionL
 ## CSRF (REQ-SEC-005)
 
 The only session mutations are the session pages' sign-out actions: FormKit CSRF-only forms validated server-side
-(fail closed). Sign-out is never a GET.
+(fail closed). Sign-out is never a GET. Since 1.25 the pause and resume pages also use FormKit CSRF forms; neither
+action is ever a GET.
 
 ## Dependencies
 

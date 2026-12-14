@@ -12,6 +12,7 @@ sessions:
         account_disabled: 'Du wurdest abgemeldet, weil dein Konto deaktiviert wurde.'
         account_changed: 'Du wurdest abgemeldet, weil sich deine Zugriffsrechte geändert haben.'
         expired: 'Du wurdest nach einer Zeit der Inaktivität abgemeldet.'
+        account_paused: 'Sie wurden abgemeldet, weil Ihr Konto pausiert wurde. Melden Sie sich an, um es fortzusetzen.'
     limit:
         rejected: 'Du bist bereits auf %count% Geräten angemeldet, dem Maximum für dein Konto. Melde dich zuerst auf einem davon ab.'
     current: 'Diese Sitzung'
@@ -62,3 +63,22 @@ owner_image:
         off: 'Bild-Uploads sind derzeit nicht verfügbar.'
         limit: 'Das Speicherlimit ist erreicht.'
         storage: 'Das Bild konnte nicht gespeichert werden. Versuchen Sie es später erneut.'
+account_pause:
+    sign_in_blocked: 'Dieses Konto ist pausiert.'
+    pause:
+        title: 'Mein Konto pausieren'
+        intro: 'Solange Ihr Konto pausiert ist, sind Sie überall abgemeldet. Sie können sich jederzeit anmelden, um es vorzeitig fortzusetzen oder zu löschen; alles andere bleibt bis zum Ende der Pause gesperrt. Andere Mitglieder behalten den Zugriff auf das, was Sie mit ihnen teilen.'
+        days:
+            label: 'Pausieren für'
+            choice: '{1} 1 Tag|]1,Inf[ %count% Tage'
+        submit: 'Mein Konto pausieren'
+    resume:
+        title: 'Ihr Konto ist pausiert'
+        intro: 'Ihr Konto ist bis %until% pausiert. Setzen Sie es jetzt fort, um es wieder zu nutzen, oder warten Sie bis zum Ende der Pause.'
+        submit: 'Mein Konto fortsetzen'
+    flash:
+        paused: 'Ihr Konto ist bis %until% pausiert. Melden Sie sich jederzeit an, um es fortzusetzen.'
+        resumed: 'Willkommen zurück: Ihr Konto ist wieder aktiv.'
+    error:
+        duration: 'Wählen Sie eine der angebotenen Dauern.'
+        recent_auth: 'Bestätigen Sie Ihre Identität erneut, bevor Sie Ihr Konto pausieren.'

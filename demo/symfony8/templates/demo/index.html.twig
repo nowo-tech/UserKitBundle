@@ -4,7 +4,7 @@
 
 {% block nowo_ui_page_header %}
     {% set _toolbar %}
-        {% if app.user %}<a class="nowo-ui-btn nowo-ui-btn--primary" href="{{ path('nowo_user_kit_sessions') }}" data-testid="demo-sessions-link">My sessions</a>{% endif %}
+        {% if app.user %}<a class="nowo-ui-btn nowo-ui-btn--primary" href="{{ path('nowo_user_kit_sessions') }}" data-testid="demo-sessions-link">My sessions</a> <a class="nowo-ui-btn nowo-ui-btn--outline" href="{{ path('nowo_user_kit_account_pause') }}" data-testid="demo-pause-link">Pause my account</a>{% endif %}
     {% endset %}
     {{ include(nowo_ui_partial('page_header'), {
         title: 'Account status & presence',
@@ -40,6 +40,10 @@
                 <p>
                     Sign in from another browser, sign that session out in "My sessions", and it is signed out on its
                     next request (<code>nowo_user_kit.sessions</code>, limit 3 sessions).
+                </p>
+                <p>
+                    "Pause my account" pauses the account for 7, 30 or 90 days and signs every session out. Sign in
+                    again: only the resume page answers until you resume (<code>account_pause</code>).
                 </p>
             {% endblock %}
         {% endembed %}

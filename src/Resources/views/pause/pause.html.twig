@@ -1,0 +1,9 @@
+{#
+  "Pause my account" (REQ-UI-003, 1.25.0): UiKit form scaffold. Variable: page (Nowo\UiKitBundle\View\FormPage from
+  Pause\Ui\AccountPausePages::pausePage(): header with what a pause does, the FormKit form with the radio group of the
+  configured durations and its CSRF token, "Pause my account" first, then Cancel when account_pause_ui.cancel_path is set).
+
+  Override: a template that extends '@!NowoUserKitBundle/pause/pause.html.twig' (account_pause_ui.templates.pause)
+  and overrides nowo_ui_form_body or nowo_ui_form_aside. Restyle through nowo_ui_kit.theme, never here.
+#}
+{% extends '@NowoUiKit/page/form.html.twig' %}

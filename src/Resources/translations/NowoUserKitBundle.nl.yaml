@@ -12,6 +12,7 @@ sessions:
         account_disabled: 'Je bent afgemeld omdat je account is uitgeschakeld.'
         account_changed: 'Je bent afgemeld omdat je toegang is gewijzigd.'
         expired: 'Je bent afgemeld na een periode van inactiviteit.'
+        account_paused: 'Je bent afgemeld omdat je account is gepauzeerd. Meld je aan om het te hervatten.'
     limit:
         rejected: 'Je bent al aangemeld op %count% apparaten, het maximum voor je account. Meld je eerst af op een ervan.'
     current: 'Deze sessie'
@@ -62,3 +63,22 @@ owner_image:
         off: 'Afbeeldingen uploaden is nu niet beschikbaar.'
         limit: 'De opslaglimiet is bereikt.'
         storage: 'De afbeelding kon niet worden opgeslagen. Probeer het later opnieuw.'
+account_pause:
+    sign_in_blocked: 'Dit account is gepauzeerd.'
+    pause:
+        title: 'Mijn account pauzeren'
+        intro: 'Zolang je account gepauzeerd is, ben je overal afgemeld. Je kunt je altijd aanmelden om het eerder te hervatten of te verwijderen; al het andere blijft geblokkeerd tot de pauze voorbij is. Andere leden houden toegang tot wat je met hen deelt.'
+        days:
+            label: 'Pauzeren voor'
+            choice: '{1} 1 dag|]1,Inf[ %count% dagen'
+        submit: 'Mijn account pauzeren'
+    resume:
+        title: 'Je account is gepauzeerd'
+        intro: 'Je account is gepauzeerd tot %until%. Hervat het nu om het weer te gebruiken, of wacht tot de pauze voorbij is.'
+        submit: 'Mijn account hervatten'
+    flash:
+        paused: 'Je account is gepauzeerd tot %until%. Meld je wanneer je wilt aan om het te hervatten.'
+        resumed: 'Welkom terug: je account is weer actief.'
+    error:
+        duration: 'Kies een van de aangeboden duren.'
+        recent_auth: 'Bevestig je identiteit opnieuw voordat je je account pauzeert.'

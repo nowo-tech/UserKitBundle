@@ -15,6 +15,9 @@ services:
             - '../../Sessions/'
             # Opt-in owner images (1.18): wired by DependencyInjection\OwnerImagesLoader only when owner_images.enabled is true.
             - '../../OwnerImage/'
+            # Opt-in account pause (1.25.0): wired by DependencyInjection\AccountPauseLoader only when a profile enables it.
+            - '../../Pause/'
+            - '../../Attribute/'
             - '../../NowoUserKitBundle.php'
             # 1.19.0: exceptions and static helpers of the transaction layer are not services.
             - '../../Transaction/{UserKitStorageFailure,UserKitConflict,UserKitRows,UserKitNamedLock,FlushObserver}.php'

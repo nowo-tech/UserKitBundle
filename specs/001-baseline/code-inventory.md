@@ -242,6 +242,50 @@ FR-SES-003 … FR-SES-010 are defined in [`spec.md`](spec.md#session-registry-sp
 | `OwnerImage/Event/OwnerImageIdAccessCheckEvent.php` | Narrow-only event with the granted subject ids | FR-ACC-002 | Mapped |
 | `PersonalData/Event/AccountErasedEvent.php` | Dispatched once per committed erasure, after the commit (1.22.0) | 003 FR-007 | Mapped |
 
+## Account pause (spec [`008-account-pause`](../008-account-pause/spec.md), 1.25.0)
+
+| Source file | Spec section | Requirement IDs | Status |
+| --- | --- | --- | --- |
+| `Attribute/AllowedWhilePaused.php` | Controller attribute: route allowed while paused | 008 FR-008 | Mapped |
+| `DependencyInjection/AccountPauseConfiguration.php` | `account_pause` / `account_pause_ui` config trees | 008 FR-001, FR-012 | Mapped |
+| `DependencyInjection/AccountPauseLoader.php` | Services only when a profile enables the pause | 008 FR-001, FR-010 | Mapped |
+| `DependencyInjection/Compiler/AccountPausePass.php` | Build-time refusals (no-op invalidator, recent auth) | 008 FR-005, FR-012 | Mapped |
+| `Model/PausableAccountInterface.php` | Pause columns read model | 008 FR-001 | Mapped |
+| `Model/PausableAccountTrait.php` | ORM columns `paused_at`, `paused_until` | 008 FR-001 | Mapped |
+| `Pause/AccountPauseGuard.php` | `assertActive()` guard | 008 FR-002 … FR-015 | Mapped |
+| `Pause/AccountPauseManager.php` | Default manager | 008 FR-002 … FR-015 | Mapped |
+| `Pause/AccountPauseManagerInterface.php` | Public service port | 008 FR-002 … FR-015 | Mapped |
+| `Pause/AccountPauseSettings.php` | Per-profile settings | 008 FR-002 … FR-015 | Mapped |
+| `Pause/AccountPauseState.php` | Status states (enum) | 008 FR-002 … FR-015 | Mapped |
+| `Pause/AccountPauseStatus.php` | Status computed on read (VO) | 008 FR-002 … FR-015 | Mapped |
+| `Pause/AccountPauseStoreInterface.php` | Store port | 008 FR-002 … FR-015 | Mapped |
+| `Pause/Command/SweepPausesCommand.php` | `nowo:user-kit:pause:sweep` | 008 FR-002 … FR-015 | Mapped |
+| `Pause/Controller/AccountPauseController.php` | Pause / resume pages | 008 FR-002 … FR-015 | Mapped |
+| `Pause/Doctrine/DoctrineAccountPauseStore.php` | Default store (conditional DQL updates) | 008 FR-002 … FR-015 | Mapped |
+| `Pause/Event/AccountPauseEndedEvent.php` | Event after commit | 008 FR-002 … FR-015 | Mapped |
+| `Pause/Event/AccountPausedEvent.php` | Event after commit | 008 FR-002 … FR-015 | Mapped |
+| `Pause/Event/AccountResumedEvent.php` | Event after commit | 008 FR-002 … FR-015 | Mapped |
+| `Pause/Event/PausedRequestBlockedEvent.php` | Blocked request event | 008 FR-002 … FR-015 | Mapped |
+| `Pause/Exception/AccountAlreadyPausedException.php` | `PAUSE_002` | 008 FR-002 … FR-015 | Mapped |
+| `Pause/Exception/AccountPauseUnavailableException.php` | Not pausable / not self-service | 008 FR-002 … FR-015 | Mapped |
+| `Pause/Exception/AccountPausedException.php` | `PAUSE_001` | 008 FR-002 … FR-015 | Mapped |
+| `Pause/Exception/InvalidPauseDurationException.php` | Duration outside the set | 008 FR-002 … FR-015 | Mapped |
+| `Pause/ExpiredPause.php` | Expired pause found by the sweep (VO) | 008 FR-002 … FR-015 | Mapped |
+| `Pause/Http/PausedAccountListener.php` | Request gate and exception answers | 008 FR-002 … FR-015 | Mapped |
+| `Pause/PauseDuration.php` | Duration from the configured set (VO) | 008 FR-002 … FR-015 | Mapped |
+| `Pause/PauseRecord.php` | Stored columns (VO) | 008 FR-002 … FR-015 | Mapped |
+| `Pause/PauseSubject.php` | Profile + user id (VO) | 008 FR-002 … FR-015 | Mapped |
+| `Pause/PausedRequest.php` | Request seen by the policy port (VO) | 008 FR-002 … FR-015 | Mapped |
+| `Pause/PausedRequestPolicyInterface.php` | Host policy port | 008 FR-002 … FR-015 | Mapped |
+| `Pause/PersonalData/AccountPauseEraser.php` | GDPR eraser | 008 FR-002 … FR-015 | Mapped |
+| `Pause/PersonalData/AccountPauseExportProvider.php` | GDPR export section | 008 FR-002 … FR-015 | Mapped |
+| `Pause/RecentAuthenticationCheckerInterface.php` | Recent-auth port | 008 FR-002 … FR-015 | Mapped |
+| `Pause/Routing/AccountPauseRouteLoader.php` | Route loader | 008 FR-002 … FR-015 | Mapped |
+| `Pause/Security/AccountPauseVoter.php` | `ACCOUNT_ACTIVE` voter | 008 FR-002 … FR-015 | Mapped |
+| `Pause/Security/AccountPausedAuthException.php` | Sign-in refusal (`block_sign_in`) | 008 FR-002 … FR-015 | Mapped |
+| `Pause/Ui/AccountPausePages.php` | UiKit view models and FormKit forms | 008 FR-002 … FR-015 | Mapped |
+| `Pause/Utc.php` | UTC clock helpers (internal) | 008 FR-002 … FR-015 | Mapped |
+
 ## Translations
 
 | Source file | Spec section | Requirement IDs | Status |
@@ -273,6 +317,10 @@ FR-SES-003 … FR-SES-010 are defined in [`spec.md`](spec.md#session-registry-sp
 | **Total production sources** | **189** | **189** |
 
 Audit command (production count): `git ls-files src | wc -l` → **189** (2026-11-27). Feature specs `002-ui-preferences` and `003-personal-data` are inventoried here (FR ids prefixed with the spec number); `004-sessions` through the baseline FR-SES-003 … FR-SES-010 ids.
+
+## Inventory refresh (2026-12-14)
+
+- 1.25.0 account pause: 39 source files mapped under one new category (spec 008).
 
 ## Inventory refresh (2026-11-22)
 

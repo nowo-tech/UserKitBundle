@@ -1439,6 +1439,15 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *             online_threshold?: int|Param, // Default: 300
  *             update_throttle?: int|Param, // Default: 30
  *         },
+ *         account_pause?: array{ // Account pause (1.25.0): the owner pauses the account for one of the configured durations; every session is revoked, sign-in stays possible and only the allowed routes answer until the pause ends or the owner resumes. Off by default; needs PausableAccountInterface (PausableAccountTrait) on the user class and the session registry or a session invalidator of your own.
+ *             enabled?: bool|Param, // Enable the account pause for this profile. // Default: false
+ *             durations?: list<int|Param>,
+ *             allowed_routes?: list<scalar|Param|null>,
+ *             redirect_route?: scalar|Param|null, // Where a blocked HTML request is redirected (303). Default: the bundle's resume page (account_pause_ui); without the pages, name a route of yours. // Default: "nowo_user_kit_account_pause_resume"
+ *             api_path_prefixes?: list<scalar|Param|null>,
+ *             block_sign_in?: bool|Param, // Refuse the sign-in of a paused account (needs account_status.enabled). Off by default: the owner signs in to resume or delete the account. // Default: false
+ *             lazy_end?: bool|Param, // Clear the columns of a pause that ended on its own on the first request of the account after the end (one AccountPauseEndedEvent). The pause ends at its instant either way. // Default: true
+ *         },
  *     }>,
  *     twig?: bool|Param, // Register the user_is_online and user_ui_html_attributes Twig helpers when Twig is installed. // Default: true
  *     conflict_response?: array{ // Answer to a UserKit lock conflict (deadlock, lock wait timeout, serialization failure, a lock UserKit waits for): 409 + Retry-After + X-Conflict-Code: CONFLICT_001, or CONFLICT_002 without Retry-After when part of the request was committed.
@@ -1558,6 +1567,18 @@ use Symfony\Component\Config\Loader\ParamConfigurator as Param;
  *         },
  *         twig?: array{
  *             sizes?: array<string, int|Param>,
+ *         },
+ *     },
+ *     account_pause_ui?: array{ // Account pause pages (1.25.0; UiKit form scaffold, FormKit CSRF). Mount them with the nowo_user_kit_account_pause route loader.
+ *         enabled?: bool|Param, // Register "Pause my account" and the resume page (needs Twig, UiKit, FormKit and form CSRF, and a profile with account_pause.enabled). // Default: false
+ *         path?: scalar|Param|null, // URL of "Pause my account" (the resume page is <path>/resume), inside a stateful firewall. // Default: "/account/pause"
+ *         require_recent_auth?: bool|Param, // Ask your RecentAuthenticationCheckerInterface service before pausing (alias the interface; the container refuses this switch without it). // Default: false
+ *         after_resume_path?: scalar|Param|null, // Path the browser goes to after a resume (or when the account is not paused). // Default: "/"
+ *         cancel_path?: scalar|Param|null, // Path of the Cancel link of "Pause my account" (null: no Cancel link). // Default: null
+ *         layout_template?: scalar|Param|null, // Layout the pages extend (null = nowo_ui_kit.layouts.admin). // Default: null
+ *         templates?: array{ // Per-page template overrides: pause, resume.
+ *             pause?: scalar|Param|null, // Default: null
+ *             resume?: scalar|Param|null, // Default: null
  *         },
  *     },
  *     ...<string, mixed>

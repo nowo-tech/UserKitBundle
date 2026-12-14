@@ -17,6 +17,12 @@ nowo_user_kit:
             access_roles: [ROLE_USER]
             manage_roles: [ROLE_ADMIN]
 
+    # Account pause showcase (UserKit 1.25): "Pause my account" (/account/pause) signs this browser and every other
+    # one out. Sign in again: only the resume page answers until you resume.
+    account_pause_ui:
+        enabled: true
+        cancel_path: /
+
     profiles:
         app_user:
             user_class: App\Entity\User
@@ -29,6 +35,10 @@ nowo_user_kit:
                 field: lastActivityAt
                 online_threshold: 300
                 update_throttle: 30
+            account_pause:
+                enabled: true
+                durations: [7, 30, 90]
+                allowed_routes: [demo_login, demo_logout]
 
         # Example second profile (not wired in this demo's security firewall):
         # staff:

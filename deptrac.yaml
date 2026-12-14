@@ -1,0 +1,96 @@
+# REQ-ARCH-002: layer dependencies of src/ checked by Deptrac (strict ruleset, no skipped violations).
+# Run: composer deptrac / make deptrac. UserKit has no Domain/Application split (REQ-ARCH-002 is Recommended for it,
+# rule 6): the ruleset has two bundle layers, the runtime code and its composition root, and lists every vendor
+# package the runtime code may use. docs/ARCHITECTURE.md explains them.
+deptrac:
+  paths:
+    - ./src
+  exclude_files:
+    - '#.*/src/Resources/.*#'
+  layers:
+    # --- Bundle layers -------------------------------------------------------------------------------------------
+    # Runtime: models, profiles, account status, presence, preferences, personal data, owner images, sessions,
+    # account pause, transactions, listeners, Twig.
+    - name: Runtime
+      collectors:
+        - type: bool
+          must:
+            - type: classLike
+              value: '^Nowo\\UserKitBundle\\'
+          must_not:
+            - type: classLike
+              value: '^Nowo\\UserKitBundle\\(DependencyInjection\\|NowoUserKitBundle$)'
+    # Bundle: the bundle class. The runtime code reads only its TRANSLATION_DOMAIN constant.
+    - name: Bundle
+      collectors:
+        - type: classLike
+          value: '^Nowo\\UserKitBundle\\NowoUserKitBundle$'
+    # DependencyInjection: the composition root (configuration trees, loaders, compiler passes).
+    - name: DependencyInjection
+      collectors:
+        - type: classLike
+          value: '^Nowo\\UserKitBundle\\DependencyInjection\\'
+    # --- Vendor layers -------------------------------------------------------------------------------------------
+    - name: Psr
+      collectors:
+        - type: classLike
+          value: '^Psr\\'
+    - name: SymfonyContracts
+      collectors:
+        - type: classLike
+          value: '^Symfony\\Contracts\\'
+    - name: Symfony
+      collectors:
+        - type: classLike
+          value: '^Symfony\\(Component|Bundle|Bridge)\\'
+    - name: Doctrine
+      collectors:
+        - type: classLike
+          value: '^Doctrine\\'
+    - name: Twig
+      collectors:
+        - type: classLike
+          value: '^Twig\\'
+    # Nowo packages UserKit uses: UiKit view models, FormKit forms, the transaction contract.
+    - name: NowoPackages
+      collectors:
+        - type: classLike
+          value: '^Nowo\\(UiKitBundle|FormKitBundle|TransactionContract|TransactionDoctrine)\\'
+    # Optional, suggested packages behind bridges (StorageKit, AuditKit, Flysystem, Monolog).
+    - name: BridgedPackages
+      collectors:
+        - type: classLike
+          value: '^(Nowo\\(StorageKitBundle|AuditKitBundle|MigrationsKitBundle|MigrationsKitContracts)|League\\Flysystem|Monolog)\\'
+    # Static-analysis attributes (Igor's #[WorkerSafe]); a missing attribute class is never loaded at runtime.
+    - name: AnalysisAttributes
+      collectors:
+        - type: classLike
+          value: '^IgorPhp\\IgorBundle\\Attribute\\'
+  ruleset:
+    Runtime:
+      - Bundle
+      - AnalysisAttributes
+      - Psr
+      - SymfonyContracts
+      - Symfony
+      - Doctrine
+      - Twig
+      - NowoPackages
+      - BridgedPackages
+    Bundle:
+      - DependencyInjection
+      - Runtime
+      - Symfony
+    DependencyInjection:
+      - Bundle
+      - Runtime
+      - AnalysisAttributes
+      - Psr
+      - SymfonyContracts
+      - Symfony
+      - Doctrine
+      - Twig
+      - NowoPackages
+      - BridgedPackages
+  # Legacy public API that cannot change in 1.x (REQ-ARCH-002 rule 3): none.
+  skip_violations: {}

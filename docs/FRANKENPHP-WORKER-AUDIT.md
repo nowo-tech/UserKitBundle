@@ -71,6 +71,8 @@ A bundle that is safe under **B** is safe under **A** and under classic mode / P
 | `Nowo\UserKitBundle\Session\DefaultSessionInvalidator` | yes | none (no-op) | ✅ | ✅ |
 | `Nowo\UserKitBundle\Sessions\Epoch\RememberMeEpoch` (`sessions.remember_me_epoch.enabled`, 1.10) | yes | `$kept`: the session kept by a revocation of the current request, per owner. Emptied at the end of the main `kernel.response` (where it is used), at the main `kernel.request`, `kernel.terminate`, `console.terminate`, `WorkerMessageReceived/Handled/FailedEvent`, by `forget()` and `reset()` | ✅ | ✅ (since 1.14.2, W-04) |
 
+| `Nowo\UserKitBundle\Pause\AccountPauseManager`, `Pause\Doctrine\DoctrineAccountPauseStore`, `Pause\AccountPauseGuard`, `Pause\Security\AccountPauseVoter`, `Pause\Http\PausedAccountListener`, `Pause\Command\SweepPausesCommand`, `Pause\Ui\AccountPausePages`, `Pause\Controller\AccountPauseController` (1.25.0, only with `account_pause`) | yes | none (`readonly`). The pause status is read from the user row on every request and never memoised. The effects of a write wait in `CommitQueue` (reset at every boundary). The store writes only the caller's entity and its own unit of work | ✅ | ✅ |
+
 `ProfileSettings` is `final readonly` and built once in the `ProfileRegistry` constructor. The traits under `src/Model/` are entity code and excluded from the container (`src/Resources/config/services.yaml:12`).
 
 ## Findings
@@ -151,6 +153,7 @@ Kept-alive kernel, services resetter never called:
 |------|----------------|---|-------|--------|
 | `tests/Integration/Sessions/RememberMeEpochWorkerTest.php` (requests through the `http_kernel` service) | `GET /page`, with a "sign out this device" + `invalidateRememberMe` every 50th request; plus a 3-session revocation scenario | 1,000 | alice and bob alternating | < 4 MB growth between request 100 and the end |
 | `tests/Integration/Sessions/SessionListenersWorkerTest.php` | failed password flush then another user's flush on one kernel; removals across two managers; stale unit of work; boundaries | — | alice and bob | — |
+| `tests/Integration/Pause/AccountPauseFlowTest.php` (1.25.0) | paused and active users on one kept-alive kernel: the gate, the pages, the lazy end, then the same user after a resume | — | alice and bob | — |
 | `tests/Integration/LastActivityKernelTest.php` | last-activity subscriber on `kernel.request` | 1,200 | alice and bob alternating | flat, per-user rows |
 
 Static checks: `composer igor` and the PHPStan FrankenPHP rulesets (`phpstan.neon.dist`) pass in CI.
@@ -165,4 +168,4 @@ Static checks: `composer igor` and the PHPStan FrankenPHP rulesets (`phpstan.neo
 
 ## Re-audit triggers
 
-Re-run this audit when a change adds: new properties to any subscriber, listener, user checker or resolver; a new cache in `ProfileRegistry`; more Doctrine writes on kernel events; a `reset()` on `LastActivitySubscriber` that drops open throttle windows; or any use of `$_SERVER` / `$_ENV` / session globals at runtime.
+Re-run this audit when a change adds: a cache of the pause status, new properties to any subscriber, listener, user checker or resolver; a new cache in `ProfileRegistry`; more Doctrine writes on kernel events; a `reset()` on `LastActivitySubscriber` that drops open throttle windows; or any use of `$_SERVER` / `$_ENV` / session globals at runtime.

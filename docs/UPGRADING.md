@@ -3,6 +3,7 @@
 ## Table of contents
 
 - [Unreleased](#unreleased)
+  - [Account pause (opt-in, 1.25.0)](#account-pause-opt-in-1250)
 - [To 1.24.2](#to-1242)
 - [To 1.24.1](#to-1241)
 - [To 1.24.0](#to-1240)
@@ -69,6 +70,37 @@
   - [1.0.0](#100)
 
 ## Unreleased
+
+From **1.24.2**:
+
+```bash
+composer update nowo-tech/user-kit-bundle
+```
+
+Nothing changes until you enable the account pause. All new constructor arguments are optional and trailing.
+
+### Account pause (opt-in, 1.25.0)
+
+To offer the pause (see [Usage](USAGE.md#account-pause-1250) and [Configuration](CONFIGURATION.md#account-pause-account_pause)):
+
+1. **Schema.** Add two nullable columns to the user table: `paused_at` and `paused_until` (`datetime_immutable`,
+   stored as UTC wall-clock). They have no default and need no backfill, so on MySQL 8, MariaDB and PostgreSQL the
+   `ALTER TABLE … ADD COLUMN` is online.
+   - Standard host: `use PausableAccountTrait;` plus `implements PausableAccountInterface` on the user entity, then
+     `bin/console doctrine:migrations:diff` and `doctrine:migrations:migrate`.
+   - XML-mapped (DDD) host: map the two fields yourself (see the trait table in
+     [Usage](USAGE.md#ddd-host-xml-mapping-of-the-embeddables-and-trait-fields)), or implement
+     `AccountPauseStoreInterface` over your own storage.
+   - Index `paused_until` only if you run `nowo:user-kit:pause:sweep` on a large table.
+2. **Sessions.** Pausing signs the account out everywhere. Enable the session registry (`sessions.enabled: true`)
+   or alias your own `SessionInvalidatorInterface`. Otherwise the container build fails with "revokes every session of
+   a paused account".
+3. **Configuration.** Set `profiles.<name>.account_pause.enabled: true`. If you want the bundle pages, also set
+   `account_pause_ui.enabled: true` and import the routes (type `nowo_user_kit_account_pause`).
+4. **Your own tokens.** Revoke API tokens, OAuth refresh tokens and trusted devices from `AccountPausedEvent`. The
+   bundle does not own them.
+
+Rolling back: disable the feature, then drop the two columns.
 
 ## To 1.24.2
 

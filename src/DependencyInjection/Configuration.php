@@ -35,9 +35,10 @@ final class Configuration implements ConfigurationInterface
                                 'user_class'     => $config['user_class'] ?? null,
                                 'account_status' => $config['account_status'] ?? [],
                                 'last_activity'  => $config['last_activity'] ?? [],
+                                'account_pause'  => $config['account_pause'] ?? [],
                             ],
                         ];
-                        unset($config['user_class'], $config['account_status'], $config['last_activity']);
+                        unset($config['user_class'], $config['account_status'], $config['last_activity'], $config['account_pause']);
                     }
 
                     if (!isset($config['default_profile'])) {
@@ -66,6 +67,11 @@ final class Configuration implements ConfigurationInterface
                             ->end()
                             ->append($this->createAccountStatusNode())
                             ->append($this->createLastActivityNode())
+                            ->append((new AccountPauseConfiguration())->profileNode())
+                        ->end()
+                        ->validate()
+                            ->ifTrue(static fn (array $profile): bool => AccountPauseConfiguration::blockSignInWithoutChecker($profile))
+                            ->thenInvalid('nowo_user_kit account_pause.block_sign_in needs account_status.enabled: true in the same profile.')
                         ->end()
                     ->end()
                 ->end()
@@ -77,6 +83,7 @@ final class Configuration implements ConfigurationInterface
                 ->append($this->createPersonalDataNode())
                 ->append((new SessionsConfiguration())->node())
                 ->append((new OwnerImagesConfiguration())->node())
+                ->append((new AccountPauseConfiguration())->uiNode())
             ->end();
 
         return $treeBuilder;

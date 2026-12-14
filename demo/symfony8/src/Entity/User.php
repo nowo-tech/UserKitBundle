@@ -9,15 +9,19 @@ use Nowo\UserKitBundle\Model\AccountStatusInterface;
 use Nowo\UserKitBundle\Model\EnabledUserTrait;
 use Nowo\UserKitBundle\Model\LastActivityInterface;
 use Nowo\UserKitBundle\Model\LastActivityTrait;
+use Nowo\UserKitBundle\Model\PausableAccountInterface;
+use Nowo\UserKitBundle\Model\PausableAccountTrait;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 
 #[ORM\Entity]
 #[ORM\Table(name: 'users')]
-class User implements UserInterface, PasswordAuthenticatedUserInterface, AccountStatusInterface, LastActivityInterface
+class User implements UserInterface, PasswordAuthenticatedUserInterface, AccountStatusInterface, LastActivityInterface, PausableAccountInterface
 {
     use EnabledUserTrait;
     use LastActivityTrait;
+    // Account pause (UserKit 1.25): paused_at / paused_until, created by doctrine:schema:update in this demo.
+    use PausableAccountTrait;
 
     #[ORM\Id]
     #[ORM\GeneratedValue]

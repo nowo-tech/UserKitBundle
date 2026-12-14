@@ -22,6 +22,7 @@ security:
     access_control:
         - { path: ^/login, roles: PUBLIC_ACCESS }
         - { path: ^/account/sessions, roles: ROLE_USER }
+        - { path: ^/account/pause, roles: ROLE_USER }
         - { path: ^/admin/user-sessions, roles: ROLE_ADMIN }
         - { path: ^/, roles: PUBLIC_ACCESS }
 

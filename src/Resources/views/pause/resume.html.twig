@@ -1,0 +1,9 @@
+{#
+  "Your account is paused" (REQ-UI-003, 1.25.0): UiKit form scaffold. Variable: page (Nowo\UiKitBundle\View\FormPage
+  from Pause\Ui\AccountPausePages::resumePage(): header with the end of the pause, the FormKit CSRF-only form and
+  "Resume my account").
+
+  Override: a template that extends '@!NowoUserKitBundle/pause/resume.html.twig' (account_pause_ui.templates.resume)
+  and overrides nowo_ui_form_aside (e.g. a link to the account deletion page). Restyle through nowo_ui_kit.theme.
+#}
+{% extends '@NowoUiKit/page/form.html.twig' %}

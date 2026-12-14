@@ -141,4 +141,21 @@ final class ProfileRegistry implements ResetInterface
 
         return false;
     }
+
+    /**
+     * Since 1.25.0: the names of the profiles that enable the account pause.
+     *
+     * @return list<string>
+     */
+    public function accountPauseProfiles(): array
+    {
+        $names = [];
+        foreach ($this->byName as $name => $profile) {
+            if ($profile->accountPause?->enabled === true) {
+                $names[] = $name;
+            }
+        }
+
+        return $names;
+    }
 }

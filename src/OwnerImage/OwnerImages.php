@@ -14,6 +14,8 @@ use Nowo\UserKitBundle\OwnerImage\Entity\OwnerImagePointer;
 use Nowo\UserKitBundle\OwnerImage\Pointer\LockingOwnerImagePointerStoreInterface;
 use Nowo\UserKitBundle\OwnerImage\Pointer\OwnerImagePointerStoreInterface;
 use Nowo\UserKitBundle\OwnerImage\Storage\OwnerImageStorageInterface;
+use Nowo\UserKitBundle\Pause\AccountPauseGuard;
+use Nowo\UserKitBundle\Pause\Exception\AccountPausedException;
 use Nowo\UserKitBundle\Sessions\Transaction\CommitQueue;
 use Nowo\UserKitBundle\Transaction\UserKitNamedLock;
 use Psr\EventDispatcher\EventDispatcherInterface;
@@ -26,7 +28,8 @@ use function max;
 /**
  * Default {@see OwnerImagesInterface} (1.18), in the order that leaves nothing behind on a refusal: kind and subject id,
  * access, the storage's checks and objects, the pointer (a failed pointer write deletes the new file), the storage
- * reference, then the previous file is deleted and {@see OwnerImageChangedEvent} dispatched. Stateless: every call reads
+ * reference, then the previous file is deleted and {@see OwnerImageChangedEvent} dispatched. 1.25.0: an actor whose account
+ * is paused changes nothing ({@see AccountPausedException}, `PAUSE_001`). Stateless: every call reads
  * the pointer store again (FrankenPHP worker mode, kernel reset off).
  */
 final readonly class OwnerImages implements OwnerImagesInterface
@@ -42,6 +45,7 @@ final readonly class OwnerImages implements OwnerImagesInterface
         private ?ManagerRegistry $doctrine = null,
         private ?string $lockManager = null,
         private ?CommitQueue $commits = null,
+        private ?AccountPauseGuard $pauseGuard = null,
     ) {
     }
 
@@ -232,8 +236,12 @@ final readonly class OwnerImages implements OwnerImagesInterface
     /**
      * @throws OwnerImageRefused
      */
+    /**
+     * @throws AccountPausedException (1.25.0) when the actor's account is paused
+     */
     private function writable(object $actor, string $kind, string $subjectId): OwnerImageKind
     {
+        $this->pauseGuard?->assertActive($actor);
         $type = $this->kinds->get($kind);
         if (!$type instanceof OwnerImageKind || !OwnerImageKinds::isSubjectId($subjectId)) {
             throw new OwnerImageRefused(OwnerImageRefused::KIND);

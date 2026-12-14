@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Nowo\UserKitBundle;
 
+use Nowo\UserKitBundle\DependencyInjection\Compiler\AccountPausePass;
 use Nowo\UserKitBundle\DependencyInjection\Compiler\AccountStatusUserCheckerPass;
 use Nowo\UserKitBundle\DependencyInjection\Compiler\ConflictResponsePass;
 use Nowo\UserKitBundle\DependencyInjection\Compiler\OwnerImageAuditPass;
@@ -28,6 +29,8 @@ final class NowoUserKitBundle extends Bundle
 
         $container->addCompilerPass(new AccountStatusUserCheckerPass());
         $container->addCompilerPass(new SessionsPass());
+        // 1.25.0: after SessionsPass, which points SessionInvalidatorInterface at the registry.
+        $container->addCompilerPass(new AccountPausePass());
         $container->addCompilerPass(new TwigPathsPass());
         $container->addCompilerPass(new OwnerImageAuditPass());
         $container->addCompilerPass(new ConflictResponsePass());

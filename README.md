@@ -37,6 +37,7 @@ This bundle is **FrankenPHP worker mode friendly**.
 - **GDPR self-service SPI** (opt-in) — tagged export providers / erasers / erasure guards, versioned JSON `PersonalDataExporter`, transactional `PersonalDataEraser` with veto hook
 - **Session registry and limits** (opt-in, `sessions.enabled`) — one row per signed-in session (HMAC of the id only, browser / OS names, truncated IP), revoked sessions signed out on their next request with any session handler, "My sessions" and admin pages (UiKit + FormKit CSRF-only actions), sign out one / all others / everywhere, concurrent-session limit (`evict_oldest` / `reject_new`, per-user resolver), automatic sign-out on password change and account disable, audit events, retention purge command, GDPR export / erasure
 - **Owner images** (opt-in, `owner_images`, 1.18) — profile pictures and organization logos as square WebP images on StorageKitBundle 1.6+ (content-typed, size / pixel caps before decoding, re-encoded, no SVG), access, pointer and storage ports for standard and DDD hosts, Twig `user_avatar()` / `owner_image()`, `OwnerImageType` with UiKit's crop step, GDPR export / erasure
+- **Account pause** (opt-in, `account_pause`, 1.25) — the owner pauses their own account for 7 / 30 / 90 days (configurable). Every session is revoked. While paused, sign-in still works but only the allowed routes answer: other pages redirect to the resume page and APIs get a 403 `PAUSE_001` problem. The owner can resume early. The pause ends at its exact instant (UTC) with no cron job; an optional sweep command exists. Events after commit, UiKit + FormKit pages, `AccountPauseGuard` / `ACCOUNT_ACTIVE` voter, GDPR export / erasure
 - **Translations** — domain `NowoUserKitBundle` (`de`, `en`, `es`, `fr`, `it`, `nl`, `pt`)
 
 ## Quick start
@@ -142,6 +143,8 @@ make igor
 - [UI preferences spec (002)](specs/002-ui-preferences/spec.md)
 - [Personal data (GDPR) spec (003)](specs/003-personal-data/spec.md)
 - [Session registry spec (004)](specs/004-sessions/spec.md)
+- [Account pause spec (008)](specs/008-account-pause/spec.md)
+- [Architecture (Deptrac layers)](docs/ARCHITECTURE.md)
 
 ## Tests and coverage
 

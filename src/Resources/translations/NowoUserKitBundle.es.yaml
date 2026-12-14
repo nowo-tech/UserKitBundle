@@ -12,6 +12,7 @@ sessions:
         account_disabled: 'Se ha cerrado tu sesión porque tu cuenta se ha desactivado.'
         account_changed: 'Se ha cerrado tu sesión porque tu acceso ha cambiado.'
         expired: 'Se ha cerrado tu sesión tras un periodo de inactividad.'
+        account_paused: 'Se cerró tu sesión porque tu cuenta está en pausa. Inicia sesión para reactivarla.'
     limit:
         rejected: 'Ya has iniciado sesión en %count% dispositivos, el máximo para tu cuenta. Cierra antes la sesión en alguno de ellos.'
     current: 'Esta sesión'
@@ -62,3 +63,22 @@ owner_image:
         off: 'La subida de imágenes no está disponible ahora mismo.'
         limit: 'Se ha alcanzado el límite de almacenamiento.'
         storage: 'No se pudo guardar la imagen. Inténtalo más tarde.'
+account_pause:
+    sign_in_blocked: 'Esta cuenta está en pausa.'
+    pause:
+        title: 'Pausar mi cuenta'
+        intro: 'Mientras tu cuenta está en pausa se cierran todas tus sesiones. Puedes iniciar sesión en cualquier momento para reactivarla antes de tiempo o para eliminarla; todo lo demás queda bloqueado hasta que termine la pausa. Los demás miembros conservan el acceso a lo que compartes con ellos.'
+        days:
+            label: 'Pausar durante'
+            choice: '{1} 1 día|]1,Inf[ %count% días'
+        submit: 'Pausar mi cuenta'
+    resume:
+        title: 'Tu cuenta está en pausa'
+        intro: 'Tu cuenta está en pausa hasta el %until%. Reactívala ahora para volver a usarla o espera a que termine la pausa.'
+        submit: 'Reactivar mi cuenta'
+    flash:
+        paused: 'Tu cuenta está en pausa hasta el %until%. Inicia sesión cuando quieras para reactivarla.'
+        resumed: 'Bienvenido de nuevo: tu cuenta vuelve a estar activa.'
+    error:
+        duration: 'Elige una de las duraciones ofrecidas.'
+        recent_auth: 'Vuelve a confirmar tu identidad antes de pausar tu cuenta.'

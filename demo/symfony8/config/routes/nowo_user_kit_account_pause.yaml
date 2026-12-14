@@ -1,0 +1,5 @@
+# Account pause pages of UserKit (opt-in, REQ-SF-004 rule 7): "Pause my account" under /account/pause and the resume
+# page under /account/pause/resume. See ../../../../docs/CONFIGURATION.md#pages-account_pause_ui.
+nowo_user_kit_account_pause:
+    resource: .
+    type: nowo_user_kit_account_pause

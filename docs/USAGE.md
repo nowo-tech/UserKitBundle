@@ -45,6 +45,12 @@
   - [Personal data](#personal-data-1)
   - [Audit](#audit)
   - [Worker mode](#worker-mode)
+- [Account pause (1.25.0)](#account-pause-1250)
+  - [Entity](#entity)
+  - [Allowed routes](#allowed-routes)
+  - [Guarding your own writes](#guarding-your-own-writes)
+  - [Host checklist](#host-checklist)
+  - [DDD host](#ddd-host)
 - [Translation overrides (REQ-I18N-001)](#translation-overrides-req-i18n-001)
   - [Override in the application](#override-in-the-application)
 - [Standard Symfony host](#standard-symfony-host)
@@ -1227,6 +1233,122 @@ The services are stateless. The Twig pointer memo is cleared at every request bo
 `kernel.terminate`, after each Messenger message) and on `kernel.reset`, so a kept-alive kernel never shows an image
 from an earlier request.
 
+## Account pause (1.25.0)
+
+Opt-in, per profile ([Configuration](CONFIGURATION.md#account-pause-account_pause), spec
+[008](../specs/008-account-pause/spec.md)). The account owner pauses their own account for one of the configured
+durations and may resume at any time. An administrator never pauses someone else; administrators disable the account
+instead.
+
+| Step | What happens |
+| --- | --- |
+| Pause | One conditional `UPDATE` of the user row sets `paused_at = now` and `paused_until = now + days × 24 h` (UTC). This only happens when the account is not paused already; otherwise the answer is `AccountAlreadyPausedException`, 409 `PAUSE_002`. After the commit, every session is revoked (the current one too, and remember-me), then `AccountPausedEvent` is dispatched |
+| While paused | The owner can sign in. Only the allowed routes answer. Any other HTML request is redirected (303) to the resume page. An API request gets a 403 problem (below). `PausedRequestBlockedEvent` is dispatched for each blocked request |
+| Resume | A conditional `UPDATE` clears both columns, then `AccountResumedEvent` is dispatched. The session goes on and no new sign-in is needed |
+| End | At `paused_until` the account is active again, computed on read; no write or cron job is needed. With `lazy_end`, the first request after the end clears the columns and dispatches `AccountPauseEndedEvent` exactly once. `nowo:user-kit:pause:sweep` does the same for accounts that do not come back |
+
+A disabled account stays disabled: `account_status` is checked first. Erasing personal data clears the pause.
+
+### Entity
+
+```php
+use Nowo\UserKitBundle\Model\PausableAccountInterface;
+use Nowo\UserKitBundle\Model\PausableAccountTrait;
+
+#[ORM\Entity]
+class User implements UserInterface, PausableAccountInterface
+{
+    use PausableAccountTrait; // paused_at, paused_until: datetime_immutable, nullable
+
+    // ...
+}
+```
+
+The getters return UTC instants. The pause is written only by the bundle: the trait has no setters, only
+`clearAccountPause()`, which the eraser calls.
+
+### Allowed routes
+
+These always answer while the account is paused:
+
+- the bundle's pause pages;
+- `redirect_route`;
+- framework routes (`_wdt`, `_profiler`, `_error`…).
+
+You can allow more routes in three ways:
+
+- list them in `account_pause.allowed_routes`, for example account deletion, data export or legal pages;
+- mark a controller class or method with `#[AllowedWhilePaused]`;
+- alias `PausedRequestPolicyInterface` to a service of yours. It answers `true` (allow), `false` (block) or `null`
+  (use the configuration) for a `PausedRequest` (route name, path, method, firewall, profile).
+
+```php
+use Nowo\UserKitBundle\Attribute\AllowedWhilePaused;
+
+#[AllowedWhilePaused]
+#[Route('/account/delete', name: 'app_account_delete')]
+public function delete(): Response { /* ... */ }
+```
+
+The gate runs only for signed-in users, after the firewall (`kernel.request` priority 5). The firewall's own logout and
+sign-in check paths therefore answer first. A logout or sign-in page served by an ordinary controller must be in
+`allowed_routes` or carry the attribute.
+
+A blocked JSON request (a path under `api_path_prefixes`, an `Accept` or `Content-Type` with `json`, or `_format: json`)
+gets:
+
+```http
+HTTP/1.1 403 Forbidden
+Content-Type: application/problem+json
+X-Pause-Code: PAUSE_001
+Cache-Control: no-store, private
+
+{"type": "urn:nowo:user-kit:problem:account-paused", "title": "Account paused", "status": 403,
+ "code": "PAUSE_001", "pausedUntil": "2026-11-08T10:00:00+00:00"}
+```
+
+### Guarding your own writes
+
+Profile changes must be refused while paused. UserKit's own owner images already refuse a paused actor. Guard your
+own writes:
+
+```php
+use Nowo\UserKitBundle\Pause\AccountPauseGuard;
+
+$this->pauseGuard->assertActive($user); // AccountPausedException (PAUSE_001), answered 403 / 303 like the gate
+```
+
+Or use the voter attribute: `#[IsGranted('ACCOUNT_ACTIVE')]` / `is_granted('ACCOUNT_ACTIVE')`.
+
+`AccountPauseManagerInterface` gives:
+
+- `status($user)` and `statusById($userId, $profile)`, which return an `AccountPauseStatus` with
+  `isPaused()`, `pausedUntil` and `isEnded()`;
+- `pause($user, $days, $actor)` and `resume($user, $actor)`. The actor must be the user (or null);
+- `endIfExpired($user)` and `sweep($profile)`.
+
+### Host checklist
+
+- **Tokens the bundle does not own.** Listen to `AccountPausedEvent` and revoke them there: API tokens, OAuth
+  refresh tokens, trusted devices, push subscriptions. The event carries ids and instants only, and runs after the
+  commit.
+- **Other members keep their access.** UserKit changes nothing outside the user row. If your plans or memberships
+  should show the account as paused, or should not notify it, use the events.
+- **Worker mode** (FrankenPHP without kernel reset): the pause status is read from the user row on every request and
+  never cached. Keep clearing your entity manager between requests (the usual worker setup) so a pause written by
+  another worker is seen.
+- **Recent authentication** (`account_pause_ui.require_recent_auth`): alias `RecentAuthenticationCheckerInterface` to
+  your check, for example "signed in or re-entered the password in the last 5 minutes".
+- **Sweep** (optional): `bin/console nowo:user-kit:pause:sweep [profile] --batch-size=500` ends expired pauses
+  on time, so that `AccountPauseEndedEvent` is not delayed until the next sign-in. Index `paused_until` on large
+  tables.
+
+### DDD host
+
+Map the two trait fields in XML (table below), or implement `AccountPauseStoreInterface` over your own storage. Every
+write must be a conditional update that returns whether it changed the row. `afterCommit()` must run the effect only
+after your transaction commits. Use the ID form, `statusById()`, in application services.
+
 ## Translation overrides (REQ-I18N-001)
 
 Domain: **`NowoUserKitBundle`**
@@ -1393,6 +1515,8 @@ Traits cannot carry XML mapping. If you `use` a trait in an XML-mapped class, ma
 | | `preferredFooter` | `preferred_footer` | `string` | 16 | nullable |
 | `ProductTourProgressTrait` | `productTourSeenAt` | `product_tour_seen_at` | `datetime_immutable` | — | nullable |
 | | `productTourSeenPages` | `product_tour_seen_pages` | `json` | — | nullable |
+| `PausableAccountTrait` (1.25) | `pausedAt` | `paused_at` | `datetime_immutable` | — | nullable |
+| | `pausedUntil` | `paused_until` | `datetime_immutable` | — | nullable |
 
 No index is required. The column names follow Doctrine's default naming strategy (`enabled`, `last_activity_at`);
 keep them if you switch an existing table from attributes to XML.

@@ -20,6 +20,8 @@ A commented default template ships at `src/Resources/config/packages/nowo_user_k
   - [FormKit profile](#formkit-profile)
 - [Owner images (owner_images)](#owner-images-owner_images)
   - [Table](#table)
+- [Account pause (account_pause)](#account-pause-account_pause)
+  - [Pages (account_pause_ui)](#pages-account_pause_ui)
 - [AuthKit integration](#authkit-integration)
 - [Translations](#translations)
 
@@ -350,6 +352,72 @@ The table is `user_kit_owner_image`: `id`, `kind`, `subject_id`, `file_id`, `upd
 (`kind`, `subject_id`). Create it with a migration (`doctrine:migrations:diff`). On MySQL / MariaDB, `kind` and
 `subject_id` get a binary collation (house rule LQ). With your own `pointer_store` or `pointer_store: column`, nothing is
 mapped.
+
+## Account pause (account_pause)
+
+Since **1.25.0**, opt-in per profile. The account owner pauses their own account. Every session is revoked, the owner
+can still sign in, and until the pause ends or the owner resumes only the allowed routes answer. Usage, events and the
+host checklist are in [Usage](USAGE.md#account-pause-1250).
+
+```yaml
+nowo_user_kit:
+    sessions:
+        enabled: true                   # or alias your own SessionInvalidatorInterface
+    profiles:
+        default:
+            user_class: App\Entity\User  # implements PausableAccountInterface (PausableAccountTrait)
+            account_pause:
+                enabled: true
+                durations: [7, 30, 90]
+                allowed_routes: [app_account_delete, app_legal]
+```
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `enabled` | `false` | Enable the pause for this profile |
+| `durations` | `[7, 30, 90]` | Lengths offered, in days: from 1 to 3650, unique, at least one. A pause ends exactly `days × 24 h` later (UTC) |
+| `allowed_routes` | `[]` | Extra routes a paused account may reach. Always allowed: the bundle's pause pages, `redirect_route`, framework routes (`_…`), and controllers marked `#[AllowedWhilePaused]` |
+| `redirect_route` | `nowo_user_kit_account_pause_resume` | Where a blocked HTML request goes (303). Without the bundle pages, name a route of yours |
+| `api_path_prefixes` | `['/api/']` | Paths answered with a 403 `application/problem+json` (code `PAUSE_001`). Requests that accept or send JSON get the same answer. Each prefix must start with `/` |
+| `block_sign_in` | `false` | Refuse sign-in while paused (`AccountPausedAuthException`, message key `account_pause.sign_in_blocked`). Needs `account_status.enabled` |
+| `lazy_end` | `true` | Clear the columns of an ended pause on the account's first request after the end (one `AccountPauseEndedEvent`) |
+
+The container build fails in these cases:
+
+- The pause is enabled with neither the session registry nor an invalidator of your own (the default invalidator is a
+  no-op).
+- `block_sign_in` is set without `account_status`.
+- `account_pause_ui.require_recent_auth` is set without a `RecentAuthenticationCheckerInterface` service.
+
+The switches must be literal booleans, not `%env()%` values.
+
+### Pages (account_pause_ui)
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `enabled` | `false` | Register "Pause my account" and the resume page. Needs Twig, UiKit, FormKit and form CSRF |
+| `path` | `/account/pause` | URL of "Pause my account". The resume page is `<path>/resume`. It must be inside a stateful firewall |
+| `require_recent_auth` | `false` | Ask your `RecentAuthenticationCheckerInterface` before pausing (403 and a flash message otherwise) |
+| `after_resume_path` | `/` | Where the browser goes after a resume |
+| `cancel_path` | `null` | Cancel link of "Pause my account" (`null`: no link) |
+| `layout_template` | `null` | Layout the pages extend (`null` = `nowo_ui_kit.layouts.admin`) |
+| `templates.pause` / `templates.resume` | `null` | Template overrides |
+
+```yaml
+# config/routes/nowo_user_kit_account_pause.yaml
+nowo_user_kit_account_pause:
+    resource: .
+    type: nowo_user_kit_account_pause
+```
+
+| Route | Method | Path |
+| --- | --- | --- |
+| `nowo_user_kit_account_pause` | GET, POST | `{path}` |
+| `nowo_user_kit_account_pause_resume` | GET, POST | `{path}/resume` |
+
+Both pages serve only the signed-in owner; there is never a user id in the URL. Protect the path in `access_control`
+as well (`{ path: ^/account/pause, roles: ROLE_USER }`). The forms use the FormKit profile `user_kit` (see
+[FormKit profile](#formkit-profile)).
 
 ## AuthKit integration
 

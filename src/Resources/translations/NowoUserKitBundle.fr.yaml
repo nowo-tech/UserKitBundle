@@ -12,6 +12,7 @@ sessions:
         account_disabled: 'Vous avez été déconnecté, car votre compte a été désactivé.'
         account_changed: 'Vous avez été déconnecté, car vos accès ont changé.'
         expired: 'Vous avez été déconnecté après une période d’inactivité.'
+        account_paused: 'Vous avez été déconnecté parce que votre compte a été mis en pause. Connectez-vous pour le réactiver.'
     limit:
         rejected: 'Vous êtes déjà connecté sur %count% appareils, le maximum pour votre compte. Déconnectez-vous d’abord de l’un d’eux.'
     current: 'Cette session'
@@ -62,3 +63,22 @@ owner_image:
         off: 'L''envoi d''images n''est pas disponible pour le moment.'
         limit: 'La limite de stockage est atteinte.'
         storage: 'L''image n''a pas pu être enregistrée. Réessayez plus tard.'
+account_pause:
+    sign_in_blocked: 'Ce compte est en pause.'
+    pause:
+        title: 'Mettre mon compte en pause'
+        intro: 'Pendant la pause de votre compte, vous êtes déconnecté partout. Vous pouvez vous connecter à tout moment pour le réactiver plus tôt ou le supprimer ; tout le reste reste bloqué jusqu''à la fin de la pause. Les autres membres gardent l''accès à ce que vous partagez avec eux.'
+        days:
+            label: 'Mettre en pause pendant'
+            choice: '{1} 1 jour|]1,Inf[ %count% jours'
+        submit: 'Mettre mon compte en pause'
+    resume:
+        title: 'Votre compte est en pause'
+        intro: 'Votre compte est en pause jusqu''au %until%. Réactivez-le maintenant pour l''utiliser à nouveau, ou attendez la fin de la pause.'
+        submit: 'Réactiver mon compte'
+    flash:
+        paused: 'Votre compte est en pause jusqu''au %until%. Connectez-vous à tout moment pour le réactiver.'
+        resumed: 'Bon retour : votre compte est de nouveau actif.'
+    error:
+        duration: 'Choisissez l''une des durées proposées.'
+        recent_auth: 'Confirmez à nouveau votre identité avant de mettre votre compte en pause.'

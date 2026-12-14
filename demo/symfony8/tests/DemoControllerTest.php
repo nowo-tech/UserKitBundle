@@ -41,6 +41,33 @@ final class DemoControllerTest extends WebTestCase
         self::assertSelectorExists('[data-testid="nowo-user-kit-session-current"]');
     }
 
+    public function testPauseSignsOutAndOnlyTheResumePageAnswersUntilResumed(): void
+    {
+        $client = static::createClient();
+        $client->request('GET', '/');
+        $user = static::getContainer()->get(EntityManagerInterface::class)->getRepository(User::class)->findOneBy(['email' => 'demo@user-kit.test']);
+        self::assertInstanceOf(User::class, $user);
+        $user->clearAccountPause();
+        static::getContainer()->get(EntityManagerInterface::class)->flush();
+
+        $client->loginUser($user);
+        $crawler = $client->request('GET', '/account/pause');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorExists('[data-testid="nowo-user-kit-account-pause"]');
+        $client->submit($crawler->filter('form[data-nowo-ui-region="form"]')->form(['days' => '7']));
+        self::assertResponseRedirects('/account/pause/resume', 303);
+
+        $client->loginUser($user);
+        $client->request('GET', '/');
+        self::assertResponseRedirects('/account/pause/resume', 303);
+        $crawler = $client->request('GET', '/account/pause/resume');
+        self::assertSelectorExists('[data-testid="nowo-user-kit-account-resume"]');
+        $client->submit($crawler->filter('form[data-nowo-ui-region="form"]')->form());
+        self::assertResponseRedirects('/', 303);
+        $client->request('GET', '/');
+        self::assertResponseIsSuccessful();
+    }
+
     public function testLoginPageIsAccessible(): void
     {
         $client = static::createClient();

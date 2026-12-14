@@ -15,6 +15,7 @@
 /.php-cs-fixer.cache
 /.phpunit.cache
 /.phpunit.result.cache
+/.deptrac.cache
 
 # Archives / compressed
 *.zip

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Nowo\UserKitBundle\Security;
 
 use Nowo\UserKitBundle\Model\AccountStatusInterface;
+use Nowo\UserKitBundle\Pause\AccountPauseManagerInterface;
+use Nowo\UserKitBundle\Pause\Security\AccountPausedAuthException;
 use Nowo\UserKitBundle\Profile\ProfileRegistry;
 use Nowo\UserKitBundle\Profile\ProfileSettings;
 use Symfony\Component\PropertyAccess\PropertyAccessorInterface;
@@ -19,6 +21,9 @@ use Symfony\Component\Security\Core\User\UserInterface;
  * Checks run in both {@see checkPreAuth()} and {@see checkPostAuth()} so AuthKit
  * flows that call Symfony Security::login() (magic login, social, QR) are covered —
  * those paths invoke pre-auth only.
+ *
+ * 1.25.0: a paused account signs in like any other (the request gate limits what it reaches), unless its profile sets
+ * `account_pause.block_sign_in: true`, then {@see AccountPausedAuthException} refuses the sign-in.
  */
 final readonly class AccountStatusUserChecker implements UserCheckerInterface
 {
@@ -28,6 +33,7 @@ final readonly class AccountStatusUserChecker implements UserCheckerInterface
     public function __construct(
         private ProfileRegistry $registry,
         private PropertyAccessorInterface $propertyAccessor,
+        private ?AccountPauseManagerInterface $pauses = null,
     ) {
     }
 
@@ -55,6 +61,13 @@ final readonly class AccountStatusUserChecker implements UserCheckerInterface
         }
 
         if ($this->isAccountEnabled($user, $profile->enabledField)) {
+            if ($profile->accountPause?->blockSignIn === true && $this->pauses?->status($user)->isPaused() === true) {
+                $exception = new AccountPausedAuthException();
+                $exception->setUser($user);
+
+                throw $exception;
+            }
+
             return;
         }
 

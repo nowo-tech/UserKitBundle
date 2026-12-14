@@ -12,6 +12,7 @@ sessions:
         account_disabled: 'You were signed out because your account was disabled.'
         account_changed: 'You were signed out because your access changed.'
         expired: 'You were signed out after a period of inactivity.'
+        account_paused: 'You were signed out because your account was paused. Sign in to resume it.'
     limit:
         rejected: 'You are already signed in on %count% devices, the maximum for your account. Sign out of one of them first.'
     current: 'This session'
@@ -62,3 +63,22 @@ owner_image:
         off: 'Image uploads are not available right now.'
         limit: 'The storage limit has been reached.'
         storage: 'The image could not be saved. Try again later.'
+account_pause:
+    sign_in_blocked: 'This account is paused.'
+    pause:
+        title: 'Pause my account'
+        intro: 'While your account is paused you are signed out everywhere. You can sign in at any time to resume it early or to delete it; everything else stays blocked until the pause ends. Other members keep their access to what you share with them.'
+        days:
+            label: 'Pause for'
+            choice: '{1} 1 day|]1,Inf[ %count% days'
+        submit: 'Pause my account'
+    resume:
+        title: 'Your account is paused'
+        intro: 'Your account is paused until %until%. Resume it now to use it again, or wait until the pause ends.'
+        submit: 'Resume my account'
+    flash:
+        paused: 'Your account is paused until %until%. Sign in at any time to resume it.'
+        resumed: 'Welcome back: your account is active again.'
+    error:
+        duration: 'Choose one of the offered durations.'
+        recent_auth: 'Confirm your identity again before pausing your account.'

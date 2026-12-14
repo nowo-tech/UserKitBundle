@@ -12,6 +12,7 @@ sessions:
         account_disabled: 'A tua sessão foi terminada porque a tua conta foi desativada.'
         account_changed: 'A tua sessão foi terminada porque o teu acesso mudou.'
         expired: 'A tua sessão foi terminada após um período de inatividade.'
+        account_paused: 'A sua sessão foi terminada porque a sua conta foi colocada em pausa. Inicie sessão para a reativar.'
     limit:
         rejected: 'Já tens sessão iniciada em %count% dispositivos, o máximo para a tua conta. Termina primeiro a sessão num deles.'
     current: 'Esta sessão'
@@ -62,3 +63,22 @@ owner_image:
         off: 'O envio de imagens não está disponível neste momento.'
         limit: 'O limite de armazenamento foi atingido.'
         storage: 'Não foi possível guardar a imagem. Tente mais tarde.'
+account_pause:
+    sign_in_blocked: 'Esta conta está em pausa.'
+    pause:
+        title: 'Colocar a minha conta em pausa'
+        intro: 'Enquanto a sua conta estiver em pausa, todas as suas sessões são terminadas. Pode iniciar sessão a qualquer momento para a reativar mais cedo ou para a eliminar; tudo o resto fica bloqueado até a pausa terminar. Os outros membros mantêm o acesso ao que partilha com eles.'
+        days:
+            label: 'Colocar em pausa durante'
+            choice: '{1} 1 dia|]1,Inf[ %count% dias'
+        submit: 'Colocar a minha conta em pausa'
+    resume:
+        title: 'A sua conta está em pausa'
+        intro: 'A sua conta está em pausa até %until%. Reative-a agora para a voltar a usar, ou aguarde o fim da pausa.'
+        submit: 'Reativar a minha conta'
+    flash:
+        paused: 'A sua conta está em pausa até %until%. Inicie sessão quando quiser para a reativar.'
+        resumed: 'Bem-vindo de volta: a sua conta está novamente ativa.'
+    error:
+        duration: 'Escolha uma das durações propostas.'
+        recent_auth: 'Confirme novamente a sua identidade antes de colocar a conta em pausa.'
