@@ -83,7 +83,6 @@ final readonly class PausedAccountListener
     /** Route name Symfony gives a firewall's logout path that is not a route of the application: + firewall name. */
     public const LOGOUT_ROUTE_PREFIX = '_logout_';
 
-    /** Query value that ends an impersonation (`switch_user` default parameter). */
     /** `kernel.request` priority: after the firewall (8) and the session registry checks (6). */
     public const PRIORITY = 5;
 
