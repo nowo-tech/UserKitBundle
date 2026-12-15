@@ -22,6 +22,10 @@ A commented default template ships at `src/Resources/config/packages/nowo_user_k
   - [Table](#table)
 - [Account pause (account_pause)](#account-pause-account_pause)
   - [Pages (account_pause_ui)](#pages-account_pause_ui)
+- [Runtime settings (REQ-RUNTIME-004)](#runtime-settings-req-runtime-004)
+  - [Served by the port (may come from the database)](#served-by-the-port-may-come-from-the-database)
+  - [Every setting](#every-setting)
+  - [Serving it from the database](#serving-it-from-the-database)
 - [AuthKit integration](#authkit-integration)
 - [Translations](#translations)
 
@@ -33,6 +37,7 @@ Each **profile** maps a `user_class` to its own account-status and last-activity
 | --- | --- | --- | --- |
 | `default_profile` | string | first profile key | Profile used when no name is passed to `UserPresenceResolver::isOnline()` or Twig `user_is_online()`. |
 | `profiles` | map | `default` | Named profile definitions (at least one required). |
+| `runtime_settings.source` | enum | `config` | 1.26: where the [runtime settings](#runtime-settings-req-runtime-004) come from: `config` or `instance_settings` (env-only). |
 | `twig` | bool | `true` | Register the `user_is_online` and `user_ui_html_attributes` Twig functions when Twig is installed. |
 | `personal_data` | map | see [Personal data](#personal-data-gdpr) | GDPR export / erasure SPI (since 1.5.0, opt-in). |
 
@@ -46,7 +51,7 @@ Each profile supports:
 | `account_status.invalidate_sessions_on_disable` | bool | `false` | Attach a Doctrine `postUpdate` entity listener on `user_class` that calls `SessionInvalidatorInterface` when the account is disabled. The default invalidator is a no-op; see [USAGE](USAGE.md#session-invalidation-on-disable). |
 | `last_activity.enabled` | bool | `false` | Persist last activity on authenticated requests for this profile. |
 | `last_activity.field` | string | `lastActivityAt` | Last-activity timestamp property. |
-| `last_activity.online_threshold` | int | `300` | Seconds within which the user is considered online (min `1`). |
+| `last_activity.online_threshold` | int | `300` | Seconds within which the user is considered online (min `1`). Since 1.26 it can be overridden at runtime, see [Runtime settings](#runtime-settings-req-runtime-004). |
 | `last_activity.update_throttle` | int | `30` | Minimum seconds between DB writes (min `0`). |
 
 Example with two profiles:
@@ -422,6 +427,163 @@ nowo_user_kit_account_pause:
 Both pages serve only the signed-in owner; there is never a user id in the URL. Protect the path in `access_control`
 as well (`{ path: ^/account/pause, roles: ROLE_USER }`). The forms use the FormKit profile `user_kit` (see
 [FormKit profile](#formkit-profile)).
+
+## Runtime settings (REQ-RUNTIME-004)
+
+Since 1.26 the online threshold is served by one port,
+`Nowo\UserKitBundle\Settings\UserKitConfigProviderInterface::current(): UserKitConfig`. `UserPresenceResolver` asks it
+on every call, never when the container is built, so a value saved in the database applies to the next call without a
+cache clear or a worker restart (FrankenPHP worker mode, no kernel reset). `UserKitConfig` validates every value: a
+provider is never trusted. The same list is exposed in code as `UserKitSettings::SETTINGS` / `settings()`, and
+`UserKitSettings::runtimeKeys()` lists the keys the port serves; a test keeps the table below in step with the
+configuration tree (every key is listed).
+
+**Classification (REQ-RUNTIME-004 rule 6).** Only a plain display or business value is DB-capable: the online
+threshold. Everything else is env-only, read when the container is built and never from the database: resource limits,
+timeouts and throttles; security controls (who is signed in, locked out or kept, GDPR, access); compile-time wiring
+(whether a service, listener, route or mapping exists, which class or service is used); and the root HMAC key
+`sessions.hash_secret`. The bundle owns no secret that a database could hold and makes no outbound request.
+
+### Served by the port (may come from the database)
+
+| Key | Type and range | Default | Secret | Env-only | An invalid value |
+| --- | --- | --- | --- | --- | --- |
+| `online_threshold` (Instance Settings field of the `user_kit` section; configuration `profiles.*.last_activity.online_threshold`) | int, 1..86400 s | the profile configuration (`300`) | no | no | clamped; a stored non-integer means no override |
+
+A stored value overrides `last_activity.online_threshold` of **every** profile (the `user_kit` section has one field);
+an empty field keeps each profile's configured value. `%env()%` placeholders are not supported in
+`last_activity.online_threshold` (the profile registry is built when the container is compiled); use the stored value
+to change it without a deploy.
+
+### Every setting
+
+`Class`: *display* (DB-capable), *wiring*, *security*, *privacy*, *limit*, *secret* or *ui* (a UI value kept env-only
+for now). `Env-only` = read when the container is built, never from the database.
+
+| Key | Type | Default | Secret | Env-only | Class and why |
+| --- | --- | --- | --- | --- | --- |
+| `default_profile` | string | `default` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `profiles.*.user_class` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `profiles.*.account_status.enabled` | bool | `true` | no | yes | security control (it decides who is signed in, locked out or kept, or deletes data) |
+| `profiles.*.account_status.field` | string | `enabled` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `profiles.*.account_status.invalidate_sessions_on_disable` | bool | `false` | no | yes | security control (it decides who is signed in, locked out or kept, or deletes data) |
+| `profiles.*.last_activity.enabled` | bool | `false` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `profiles.*.last_activity.field` | string | `lastActivityAt` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `profiles.*.last_activity.online_threshold` | int | `300` | no | **no** | display / business value: seconds a user counts as online (DB-capable, 1.26) |
+| `profiles.*.last_activity.update_throttle` | int | `30` | no | yes | resource limit / timeout / throttle |
+| `profiles.*.account_pause.enabled` | bool | `false` | no | yes | security control (it decides who is signed in, locked out or kept, or deletes data) |
+| `profiles.*.account_pause.durations` | list | `[]` | no | yes | security control (it decides who is signed in, locked out or kept, or deletes data) |
+| `profiles.*.account_pause.allowed_routes` | list | `[]` | no | yes | security control (it decides who is signed in, locked out or kept, or deletes data) |
+| `profiles.*.account_pause.redirect_route` | string | `nowo_user_kit_account_pause_resume` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `profiles.*.account_pause.api_path_prefixes` | list | `[]` | no | yes | security control (it decides who is signed in, locked out or kept, or deletes data) |
+| `profiles.*.account_pause.block_sign_in` | bool | `false` | no | yes | security control (it decides who is signed in, locked out or kept, or deletes data) |
+| `profiles.*.account_pause.lazy_end` | bool | `true` | no | yes | security control (it decides who is signed in, locked out or kept, or deletes data) |
+| `twig` | bool | `true` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `conflict_response.status` | enum | - | no | yes | security-relevant answer to a lock conflict (oracle shape, REQ-RUNTIME-003 rule 6) |
+| `conflict_response.retry_after` | int | - | no | yes | resource limit / timeout / throttle |
+| `conflict_response.platform_answer` | enum | - | no | yes | security-relevant answer to a lock conflict (oracle shape, REQ-RUNTIME-003 rule 6) |
+| `personal_data.enabled` | bool | `false` | no | yes | GDPR export / erasure wiring and schema: compile-time wiring and a security control |
+| `personal_data.schema` | string | `nowo-user-kit/personal-data` | no | yes | GDPR export / erasure wiring and schema: compile-time wiring and a security control |
+| `personal_data.version` | int | `1` | no | yes | GDPR export / erasure wiring and schema: compile-time wiring and a security control |
+| `personal_data.builtin_providers` | bool | `true` | no | yes | GDPR export / erasure wiring and schema: compile-time wiring and a security control |
+| `personal_data.builtin_erasers` | bool | `true` | no | yes | GDPR export / erasure wiring and schema: compile-time wiring and a security control |
+| `sessions.enabled` | bool | `false` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `sessions.hash_secret` | string | `%kernel.secret%` | yes | yes | secret: root HMAC key of the stored session id hashes (needed before the database) |
+| `sessions.idle_lifetime` | int | `86400` | no | yes | resource limit / timeout / throttle |
+| `sessions.touch_interval` | int | `300` | no | yes | resource limit / timeout / throttle |
+| `sessions.remember_me_cookies` | list | `[]` | no | yes | security control (it decides who is signed in, locked out or kept, or deletes data) |
+| `sessions.flash` | bool | `true` | no | yes | UI value read by a listener registered at compile time; kept env-only (owner question) |
+| `sessions.remember_me_epoch.enabled` | bool | `false` | no | yes | security control (it decides who is signed in, locked out or kept, or deletes data) |
+| `sessions.remember_me_epoch.store` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `sessions.early_check.json_response` | bool | `false` | no | yes | security control (it decides who is signed in, locked out or kept, or deletes data) |
+| `sessions.purge.revoked_retention` | int | - | no | yes | resource limit / timeout / throttle |
+| `sessions.owner.resolver` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `sessions.owner.on_unresolved` | enum | `log` | no | yes | security control (it decides who is signed in, locked out or kept, or deletes data) |
+| `sessions.user_removal.delete_sessions` | bool | `false` | no | yes | security control (it decides who is signed in, locked out or kept, or deletes data) |
+| `sessions.revocation.store` | enum | `database` | no | yes | security control (it decides who is signed in, locked out or kept, or deletes data) |
+| `sessions.revocation.cache_pool` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `sessions.client.user_agent` | enum | `label` | no | yes | security control: data minimisation of what is stored about a session client |
+| `sessions.client.ip` | enum | `truncate` | no | yes | security control: data minimisation of what is stored about a session client |
+| `sessions.client.ipv4_prefix` | enum | `24` | no | yes | security control: data minimisation of what is stored about a session client |
+| `sessions.client.ipv6_prefix` | enum | `48` | no | yes | security control: data minimisation of what is stored about a session client |
+| `sessions.client.device_id_resolver` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `sessions.client.context_attributes` | list | `[]` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `sessions.limit.max_sessions` | int | - | no | yes | resource limit / timeout / throttle |
+| `sessions.limit.policy` | enum | `evict_oldest` | no | yes | security control (it decides who is signed in, locked out or kept, or deletes data) |
+| `sessions.limit.max_trusted_devices` | int | - | no | yes | resource limit / timeout / throttle |
+| `sessions.limit.resolver` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `sessions.password_change.revoke_sessions` | bool | `true` | no | yes | security control (it decides who is signed in, locked out or kept, or deletes data) |
+| `sessions.password_change.field` | string | `password` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `sessions.doctrine.table_prefix` | string | `` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `sessions.doctrine.entity_manager` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `sessions.doctrine.exact_owner_collation` | bool | `false` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `sessions.web_ui.enabled` | bool | `false` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `sessions.web_ui.path_prefix` | string | `/account/sessions` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `sessions.web_ui.admin` | bool | `true` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `sessions.web_ui.admin_path_prefix` | string | `/admin/user-sessions` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `sessions.web_ui.layout_template` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `sessions.web_ui.templates.index` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `sessions.web_ui.templates.admin` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `sessions.security.access_roles` | list | `[]` | no | yes | security control (it decides who is signed in, locked out or kept, or deletes data) |
+| `sessions.security.manage_roles` | list | `[]` | no | yes | security control (it decides who is signed in, locked out or kept, or deletes data) |
+| `sessions.security.access_checker` | string | - | no | yes | security control (it decides who is signed in, locked out or kept, or deletes data) |
+| `sessions.security.allow_unauthenticated` | bool | `false` | no | yes | security control (it decides who is signed in, locked out or kept, or deletes data) |
+| `owner_images.enabled` | bool | `false` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `owner_images.kinds.*.subject` | enum | `other` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `owner_images.kinds.*.read` | enum | `authenticated` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `owner_images.kinds.*.shape` | enum | `square` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `owner_images.kinds.*.pointer.entity` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `owner_images.kinds.*.pointer.field` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `owner_images.kinds.*.pointer.subject_field` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `owner_images.user_class` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `owner_images.avatar_kind` | string | `avatar` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `owner_images.access` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `owner_images.pointer_store` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `owner_images.audit.enabled` | bool | `false` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `owner_images.audit.user_id_field` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `owner_images.audit.actions.uploaded` | string | `owner_image.uploaded` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `owner_images.audit.actions.replaced` | string | `owner_image.replaced` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `owner_images.audit.actions.removed` | string | `owner_image.removed` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `owner_images.audit.kinds.*.uploaded` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `owner_images.audit.kinds.*.replaced` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `owner_images.audit.kinds.*.removed` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `owner_images.storage` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `owner_images.doctrine.entity_manager` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `owner_images.twig.sizes` | map | `[]` | no | yes | display map whose names the host templates reference; kept env-only (owner question) |
+| `account_pause_ui.enabled` | bool | `false` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `account_pause_ui.path` | string | `/account/pause` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `account_pause_ui.require_recent_auth` | bool | `false` | no | yes | security control (it decides who is signed in, locked out or kept, or deletes data) |
+| `account_pause_ui.after_resume_path` | string | `/` | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `account_pause_ui.cancel_path` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `account_pause_ui.layout_template` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `account_pause_ui.templates.pause` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `account_pause_ui.templates.resume` | string | - | no | yes | compile-time wiring: whether a service, listener, route, mapping or class exists, or which one |
+| `runtime_settings.source` | enum | `'config'` | no | yes | compile-time wiring: selects the provider |
+
+### Serving it from the database
+
+- **Do nothing**: the profile configuration serves the threshold, exactly as in 1.25.
+- **Instance Settings** (`nowo-tech/instance-settings-bundle` `^1.25` installed and enabled):
+
+  ```yaml
+  nowo_user_kit:
+      runtime_settings:
+          source: instance_settings
+  ```
+
+  The `user_kit` section appears in the settings admin (7 languages). A field left empty keeps the profile
+  configuration; a stored value outside 1..86400 is clamped and a non-integer is ignored; a store that cannot be read
+  falls back to the profile configuration (the warning carries the exception class only). Without the bundle the build
+  fails.
+- **Your own store**: alias the port to your service (no other override is needed):
+
+  ```yaml
+  services:
+      Nowo\UserKitBundle\Settings\UserKitConfigProviderInterface: '@App\Settings\DbUserKitConfigProvider'
+  ```
+
+  Return a `UserKitConfig`; it validates the values again. Keep the implementation worker-safe: no memo across
+  requests, or reset it on `kernel.reset`.
 
 ## AuthKit integration
 

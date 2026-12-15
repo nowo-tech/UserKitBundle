@@ -82,3 +82,8 @@ account_pause:
     error:
         duration: 'Choose one of the offered durations.'
         recent_auth: 'Confirm your identity again before pausing your account.'
+settings:
+    user_kit:
+        label: "User Kit settings"
+        intro: "How long after its last activity a user still counts as online. Leave the field empty to use the profile configuration."
+        online_threshold: "Online threshold (seconds, 1–86400)"

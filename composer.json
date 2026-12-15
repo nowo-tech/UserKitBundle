@@ -69,12 +69,16 @@
         "twig/string-extra": "^3.12",
         "twig/twig": "^3.12"
     },
+    "conflict": {
+        "nowo-tech/instance-settings-bundle": "<1.25"
+    },
     "require-dev": {
         "deptrac/deptrac": "^4.7.2",
         "friendsofphp/php-cs-fixer": "^3.0",
         "igor-php/igor-php": "^0.10.0 || ^0.11.0 || ^0.12.0",
         "league/flysystem-memory": "^3.29",
         "nowo-tech/audit-kit-bundle": "^1.16 || ^2.0",
+        "nowo-tech/instance-settings-bundle": "^1.25",
         "nowo-tech/migrations-kit-bundle": "^2.8",
         "nowo-tech/phpstan-frankenphp": "^1.4",
         "nowo-tech/storage-kit-bundle": "^1.6.1 || ^2.0",
@@ -144,6 +148,7 @@
         "deptrac": "Check the layer dependencies of src/ with Deptrac; fail on violations, uncovered dependencies and unassigned classes (REQ-ARCH-002)"
     },
     "suggest": {
+        "nowo-tech/instance-settings-bundle": "^1.25: serve online_threshold from the database (runtime_settings.source: instance_settings, REQ-RUNTIME-004)",
         "nowo-tech/storage-kit-bundle": "^1.6.1 || ^2.0: default storage of owner_images (profile pictures, organization logos)"
     }
 }

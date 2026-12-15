@@ -82,3 +82,8 @@ account_pause:
     error:
         duration: 'Wählen Sie eine der angebotenen Dauern.'
         recent_auth: 'Bestätigen Sie Ihre Identität erneut, bevor Sie Ihr Konto pausieren.'
+settings:
+    user_kit:
+        label: "User-Kit-Einstellungen"
+        intro: "Wie lange nach seiner letzten Aktivität ein Benutzer noch als online gilt. Leer lassen, um die Profilkonfiguration zu verwenden."
+        online_threshold: "Online-Schwelle (Sekunden, 1–86400)"

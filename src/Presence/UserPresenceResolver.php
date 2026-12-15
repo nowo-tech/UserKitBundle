@@ -8,6 +8,7 @@ use DateTimeInterface;
 use Nowo\UserKitBundle\Model\LastActivityInterface;
 use Nowo\UserKitBundle\Profile\ProfileRegistry;
 use Nowo\UserKitBundle\Profile\ProfileSettings;
+use Nowo\UserKitBundle\Settings\UserKitConfigProviderInterface;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\PropertyAccess\PropertyAccessorInterface;
 
@@ -18,11 +19,15 @@ final readonly class UserPresenceResolver implements UserPresenceResolverInterfa
 {
     /**
      * Receives the profile registry, the property accessor and the clock.
+     *
+     * @param UserKitConfigProviderInterface|null $settings 1.26 (REQ-RUNTIME-004): asked on every call for an online
+     *                                                      threshold override; null = the profile configuration only
      */
     public function __construct(
         private ProfileRegistry $registry,
         private PropertyAccessorInterface $propertyAccessor,
         private ClockInterface $clock,
+        private ?UserKitConfigProviderInterface $settings = null,
     ) {
     }
 
@@ -46,7 +51,7 @@ final readonly class UserPresenceResolver implements UserPresenceResolverInterfa
 
         $elapsed = $this->clock->now()->getTimestamp() - $lastActivity->getTimestamp();
 
-        return $elapsed <= $profile->onlineThreshold;
+        return $elapsed <= ($this->settings?->current()->onlineThreshold ?? $profile->onlineThreshold);
     }
 
     private function resolveLastActivity(object $user, string $lastActivityField): ?DateTimeInterface

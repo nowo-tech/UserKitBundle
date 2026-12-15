@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Nowo\UserKitBundle\DependencyInjection;
 
 use InvalidArgumentException;
+use Nowo\InstanceSettingsBundle\NowoInstanceSettingsBundle;
+use Nowo\InstanceSettingsBundle\Settings\InstanceSettingsInterface;
 use Nowo\UserKitBundle\DependencyInjection\Compiler\ConflictResponsePass;
 use Nowo\UserKitBundle\Doctrine\UserKitExactKeyColumns;
 use Nowo\UserKitBundle\EventListener\AccountDisabledListener;
@@ -22,10 +24,16 @@ use Nowo\UserKitBundle\PersonalData\Provider\UiPreferencesExportProvider;
 use Nowo\UserKitBundle\Profile\ProfileRegistry;
 use Nowo\UserKitBundle\Security\AccountStatusUserChecker;
 use Nowo\UserKitBundle\Sessions\Transaction\CommitQueue;
+use Nowo\UserKitBundle\Settings\ConfiguredUserKitConfigProvider;
+use Nowo\UserKitBundle\Settings\InstanceSettingsUserKitConfigProvider;
+use Nowo\UserKitBundle\Settings\UserKitConfigProviderInterface;
+use Nowo\UserKitBundle\Settings\UserKitRuntimeSettingsSection;
 use Nowo\UserKitBundle\Twig\UiPreferencesExtension;
 use Nowo\UserKitBundle\Twig\UserPresenceExtension;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Extension\Extension;
 use Symfony\Component\DependencyInjection\Extension\PrependExtensionInterface;
@@ -34,6 +42,7 @@ use Symfony\Component\DependencyInjection\Reference;
 use Twig\Extension\AbstractExtension;
 
 use function count;
+use function interface_exists;
 use function is_array;
 use function is_string;
 use function sprintf;
@@ -57,6 +66,14 @@ final class NowoUserKitExtension extends Extension implements PrependExtensionIn
      * AuthKitBundle is registered before or after this bundle.
      */
     private const AUTH_KIT_USER_CLASS_PARAMETER = '.nowo_user_kit.auth_kit_user_class';
+
+    /**
+     * @param string $instanceSettingsInterface InstanceSettings interface to probe (tests pass another one)
+     */
+    public function __construct(
+        private readonly string $instanceSettingsInterface = InstanceSettingsInterface::class,
+    ) {
+    }
 
     /**
      * Captures the AuthKit user class from its raw configuration (independent of bundle order) and prepends the
@@ -107,6 +124,9 @@ final class NowoUserKitExtension extends Extension implements PrependExtensionIn
 
         $loader = new YamlFileLoader($container, new FileLocator(__DIR__ . '/../Resources/config'));
         $loader->load('services.yaml');
+        /** @var array{source: string} $runtimeSettings */
+        $runtimeSettings = $config['runtime_settings'];
+        $this->registerConfigProvider($container, $runtimeSettings['source']);
 
         $registry = new ProfileRegistry($profiles, $defaultProfileName);
 
@@ -192,6 +212,29 @@ final class NowoUserKitExtension extends Extension implements PrependExtensionIn
     /**
      * Returns the configuration alias `nowo_user_kit`.
      */
+    /**
+     * 1.26 (REQ-RUNTIME-004): the settings port. {@see ConfiguredUserKitConfigProvider} overrides nothing; with
+     * `runtime_settings.source: instance_settings` the Instance Settings provider and its `user_kit` section are
+     * registered instead. The alias is set here, so a host alias in its own services wins.
+     */
+    private function registerConfigProvider(ContainerBuilder $container, string $source): void
+    {
+        $container->setDefinition(ConfiguredUserKitConfigProvider::class, new Definition(ConfiguredUserKitConfigProvider::class));
+        $default = ConfiguredUserKitConfigProvider::class;
+        if ($source === 'instance_settings') {
+            if (!interface_exists($this->instanceSettingsInterface)) {
+                throw new InvalidConfigurationException('nowo_user_kit.runtime_settings.source is "instance_settings", but nowo-tech/instance-settings-bundle is not installed. Install and enable it, or use source "config".');
+            }
+            $container->setDefinition(InstanceSettingsUserKitConfigProvider::class, new Definition(InstanceSettingsUserKitConfigProvider::class, [
+                new Reference(InstanceSettingsInterface::class),
+                new Reference('logger', ContainerInterface::NULL_ON_INVALID_REFERENCE),
+            ]));
+            $container->setDefinition(UserKitRuntimeSettingsSection::class, (new Definition(UserKitRuntimeSettingsSection::class))->addTag(NowoInstanceSettingsBundle::SECTION_TAG));
+            $default = InstanceSettingsUserKitConfigProvider::class;
+        }
+        $container->setAlias(UserKitConfigProviderInterface::class, $default)->setPublic(true);
+    }
+
     public function getAlias(): string
     {
         return Configuration::ALIAS;

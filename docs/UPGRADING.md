@@ -3,6 +3,7 @@
 ## Table of contents
 
 - [Unreleased](#unreleased)
+  - [Runtime settings (REQ-RUNTIME-004, 1.26)](#runtime-settings-req-runtime-004-126)
 - [To 1.25.0](#to-1250)
   - [Account pause (opt-in, 1.25.0)](#account-pause-opt-in-1250)
 - [To 1.24.2](#to-1242)
@@ -71,6 +72,24 @@
   - [1.0.0](#100)
 
 ## Unreleased
+
+### Runtime settings (REQ-RUNTIME-004, 1.26)
+
+Nothing is required: without any change the online threshold comes from `last_activity.online_threshold` of the profile
+as in 1.25.
+
+To serve it from the database, install `nowo-tech/instance-settings-bundle` `^1.25` and set:
+
+```yaml
+nowo_user_kit:
+    runtime_settings:
+        source: instance_settings
+```
+
+The `user_kit` section then holds the `online_threshold` field; a field left empty keeps the configured value, and a
+stored value overrides every profile. To use your own store, alias
+`Nowo\UserKitBundle\Settings\UserKitConfigProviderInterface` to your service. See
+[CONFIGURATION](CONFIGURATION.md#runtime-settings-req-runtime-004).
 
 ## To 1.25.0
 
