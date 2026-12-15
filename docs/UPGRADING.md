@@ -3,6 +3,7 @@
 ## Table of contents
 
 - [Unreleased](#unreleased)
+- [To 1.26.0](#to-1260)
   - [Runtime settings (REQ-RUNTIME-004, 1.26)](#runtime-settings-req-runtime-004-126)
 - [To 1.25.0](#to-1250)
   - [Account pause (opt-in, 1.25.0)](#account-pause-opt-in-1250)
@@ -72,6 +73,14 @@
   - [1.0.0](#100)
 
 ## Unreleased
+
+## To 1.26.0
+
+From **1.25.0**:
+
+```bash
+composer update nowo-tech/user-kit-bundle
+```
 
 ### Runtime settings (REQ-RUNTIME-004, 1.26)
 
