@@ -176,6 +176,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Runtime settings through a provider port (REQ-RUNTIME-004): `Nowo\UserKitBundle\Settings\UserKitConfigProviderInterface::current(): UserKitConfig`
+  serves the online threshold. `UserPresenceResolver` asks it on every call, so a value saved in the database applies
+  to the next call without a cache clear or a worker restart. `UserKitConfig` clamps the threshold to 1..86400 seconds
+  and ignores a value that is not an integer.
+- `ConfiguredUserKitConfigProvider` (default: no override, the profile configuration, the 1.25 behaviour) and, with the
+  new env-only `runtime_settings.source: instance_settings`, `InstanceSettingsUserKitConfigProvider` and the
+  `user_kit` Instance Settings section (7 languages). A host can alias the port to its own provider instead.
+- `UserKitSettings::SETTINGS` / `settings()` / `runtimeKeys()`: every configuration key with its type, default, secret
+  flag, env-only flag and class; docs/CONFIGURATION.md has the full table. Classification: `update_throttle`,
+  `conflict_response.*`, the session limits and every security control stay env-only.
+- `conflict` with `nowo-tech/instance-settings-bundle` < 1.25 and a `suggest` entry for it.
+- `UserPresenceResolver` takes an optional trailing `?UserKitConfigProviderInterface $settings` constructor argument;
+  without it the profile threshold applies as before (no BC break).
+
 ## [1.25.0] - 2026-12-14
 
 Account pause (opt-in): users pause their own account for a configured duration; every session is revoked, a request gate limits a paused account to resume and allowed routes, events after commit, sweep command, UiKit pages, GDPR export/eraser; Deptrac layer rules. See [UPGRADING](https://github.com/nowo-tech/UserKitBundle/blob/v1.25.0/docs/UPGRADING.md#to-1250).

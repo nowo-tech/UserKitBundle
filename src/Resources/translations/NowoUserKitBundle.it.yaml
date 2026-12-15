@@ -82,3 +82,8 @@ account_pause:
     error:
         duration: 'Scegli una delle durate proposte.'
         recent_auth: 'Conferma di nuovo la tua identità prima di mettere in pausa l''account.'
+settings:
+    user_kit:
+        label: "Impostazioni di User Kit"
+        intro: "Per quanto tempo dopo l'ultima attività un utente risulta ancora online. Lascia il campo vuoto per usare la configurazione del profilo."
+        online_threshold: "Soglia online (secondi, 1–86400)"

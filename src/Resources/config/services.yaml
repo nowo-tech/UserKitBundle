@@ -18,6 +18,8 @@ services:
             # Opt-in account pause (1.25.0): wired by DependencyInjection\AccountPauseLoader only when a profile enables it.
             - '../../Pause/'
             - '../../Attribute/'
+            # 1.26 (REQ-RUNTIME-004): the settings port is registered by NowoUserKitExtension (config or instance_settings).
+            - '../../Settings/'
             - '../../NowoUserKitBundle.php'
             # 1.19.0: exceptions and static helpers of the transaction layer are not services.
             - '../../Transaction/{UserKitStorageFailure,UserKitConflict,UserKitRows,UserKitNamedLock,FlushObserver}.php'
@@ -39,7 +41,10 @@ services:
     Nowo\UserKitBundle\Security\AccountStatusUserChecker: ~
 
     # Resolves whether a user is currently online from lastActivityAt.
-    Nowo\UserKitBundle\Presence\UserPresenceResolver: ~
+    Nowo\UserKitBundle\Presence\UserPresenceResolver:
+        arguments:
+            # 1.26 (REQ-RUNTIME-004): asked on every call; the extension aliases it (config or instance_settings).
+            $settings: '@Nowo\UserKitBundle\Settings\UserKitConfigProviderInterface'
     Nowo\UserKitBundle\Presence\UserPresenceResolverInterface:
         alias: Nowo\UserKitBundle\Presence\UserPresenceResolver
 

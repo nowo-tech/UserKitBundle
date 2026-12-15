@@ -82,3 +82,8 @@ account_pause:
     error:
         duration: 'Kies een van de aangeboden duren.'
         recent_auth: 'Bevestig je identiteit opnieuw voordat je je account pauzeert.'
+settings:
+    user_kit:
+        label: "User Kit-instellingen"
+        intro: "Hoe lang na zijn laatste activiteit een gebruiker nog als online geldt. Laat het veld leeg om de profielconfiguratie te gebruiken."
+        online_threshold: "Online-drempel (seconden, 1–86400)"

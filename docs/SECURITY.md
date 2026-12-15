@@ -8,6 +8,7 @@
 - [Look-alike session owners (fixed in 1.16.1)](#look-alike-session-owners-fixed-in-1161)
 - [Owner images (1.18)](#owner-images-118)
 - [Account pause (1.25)](#account-pause-125)
+- [Runtime settings (1.26, REQ-RUNTIME-004)](#runtime-settings-126-req-runtime-004)
 - [Logging](#logging)
 - [CSRF (REQ-SEC-005)](#csrf-req-sec-005)
 - [Dependencies](#dependencies)
@@ -192,6 +193,16 @@ Opt-in (`account_pause`). It touches sign-in and authorization, so it is audited
   account; `ACCOUNT_ACTIVE` abstains on subjects that are not accounts (QUA-12).
 - **Tests.** `tests/Integration/Pause/*` (gate, pages, CSRF, events, sessions), `tests/Unit/Pause/*`, and the
   two-connection races in `tests/Load/AccountPauseRaceTest.php` (MySQL / MariaDB / PostgreSQL in CI).
+
+## Runtime settings (1.26, REQ-RUNTIME-004)
+
+Only the online threshold may come from the database (opt-in `runtime_settings.source: instance_settings`, or a host
+provider). It is a display value, not a secret, a security control or an outbound endpoint, and `UserKitConfig` clamps it
+to 1..86400 s, so a stored value can change what "online" means and nothing else. Env-only, never from the database:
+every other key of the configuration, in particular the write throttle (`last_activity.update_throttle`), the conflict
+answer, the session lifetimes and limits, `account_status`, `account_pause`, the client data minimisation, the personal
+data switches and the root key `sessions.hash_secret`. A store error is logged with the exception class only and the
+profile configuration applies.
 
 ## Logging
 

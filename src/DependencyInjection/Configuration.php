@@ -84,9 +84,30 @@ final class Configuration implements ConfigurationInterface
                 ->append((new SessionsConfiguration())->node())
                 ->append((new OwnerImagesConfiguration())->node())
                 ->append((new AccountPauseConfiguration())->uiNode())
+                ->append($this->createRuntimeSettingsNode())
             ->end();
 
         return $treeBuilder;
+    }
+
+    /**
+     * 1.26 (REQ-RUNTIME-004): where the runtime settings (the online threshold) come from. Env-only: compile-time wiring.
+     */
+    private function createRuntimeSettingsNode(): ArrayNodeDefinition
+    {
+        $node = (new TreeBuilder('runtime_settings'))->getRootNode();
+        $node
+            ->info('1.26 (REQ-RUNTIME-004): where the runtime settings (online_threshold) come from. Env-only: compile-time wiring.')
+            ->addDefaultsIfNotSet()
+            ->children()
+                ->enumNode('source')
+                    ->info('config = the profile configuration and env, the 1.25 behaviour; instance_settings = the "user_kit" section of nowo-tech/instance-settings-bundle over the profile configuration. A host can also alias UserKitConfigProviderInterface to its own provider.')
+                    ->values(['config', 'instance_settings'])
+                    ->defaultValue('config')
+                ->end()
+            ->end();
+
+        return $node;
     }
 
     /**

@@ -65,6 +65,11 @@ nowo_user_kit:
         require_recent_auth: false
         after_resume_path: /
 
+    # 1.26 (REQ-RUNTIME-004): config (default) or instance_settings = serve online_threshold from the "user_kit" section of
+    # nowo-tech/instance-settings-bundle (^1.25). Env-only.
+    # runtime_settings:
+    #     source: config
+
     profiles:
         default:
             # FQCN of the application user entity (required unless nowo_auth_kit.user_class is set).

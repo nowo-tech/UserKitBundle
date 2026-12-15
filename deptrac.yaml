@@ -56,11 +56,11 @@ deptrac:
       collectors:
         - type: classLike
           value: '^Nowo\\(UiKitBundle|FormKitBundle|TransactionContract|TransactionDoctrine)\\'
-    # Optional, suggested packages behind bridges (StorageKit, AuditKit, Flysystem, Monolog).
+    # Optional, suggested packages behind bridges (InstanceSettings, StorageKit, AuditKit, Flysystem, Monolog).
     - name: BridgedPackages
       collectors:
         - type: classLike
-          value: '^(Nowo\\(StorageKitBundle|AuditKitBundle|MigrationsKitBundle|MigrationsKitContracts)|League\\Flysystem|Monolog)\\'
+          value: '^(Nowo\\(InstanceSettingsBundle|StorageKitBundle|AuditKitBundle|MigrationsKitBundle|MigrationsKitContracts)|League\\Flysystem|Monolog)\\'
     # Static-analysis attributes (Igor's #[WorkerSafe]); a missing attribute class is never loaded at runtime.
     - name: AnalysisAttributes
       collectors:

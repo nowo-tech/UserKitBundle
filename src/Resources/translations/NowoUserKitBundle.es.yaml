@@ -82,3 +82,8 @@ account_pause:
     error:
         duration: 'Elige una de las duraciones ofrecidas.'
         recent_auth: 'Vuelve a confirmar tu identidad antes de pausar tu cuenta.'
+settings:
+    user_kit:
+        label: "Ajustes de User Kit"
+        intro: "Cuánto tiempo después de su última actividad un usuario sigue contando como conectado. Deja el campo vacío para usar la configuración del perfil."
+        online_threshold: "Umbral de conexión (segundos, 1–86400)"
