@@ -10,7 +10,7 @@ COMPOSE_BIN := $(shell docker compose version >/dev/null 2>&1 && echo "docker co
 COMPOSE     := $(COMPOSE_BIN) -f $(COMPOSE_FILE)
 SERVICE_PHP := php
 
-.PHONY: help up down down-dev build shell install test test-coverage test-coverage-100 coverage-check coverage-php-percent cs-check cs-fix rector rector-dry phpstan igor deptrac qa release-check release-check-demos demo-smoke composer-sync clean update validate validate-translations assets setup-hooks check-no-cursor-coauthor check-open-prs strip-cursor-coauthor-from-history check-no-raw-html-form check-twig-extra test-e2e demo-screenshots
+.PHONY: test-with-db test-coverage-with-db db-up db-down help up down down-dev build shell install test test-coverage test-coverage-100 coverage-check coverage-php-percent cs-check cs-fix rector rector-dry phpstan igor deptrac qa release-check release-check-demos demo-smoke composer-sync clean update validate validate-translations assets setup-hooks check-no-cursor-coauthor check-open-prs strip-cursor-coauthor-from-history check-no-raw-html-form check-twig-extra test-e2e demo-screenshots
 
 # Default target
 help:
@@ -27,6 +27,8 @@ help:
 	@echo "  install       Install Composer dependencies (starts container if needed)"
 	@echo "  test          Run PHPUnit tests"
 	@echo "  test-coverage Run tests with code coverage"
+	@echo "  test-with-db  Load suite on MySQL 8.4, MariaDB 11.4 and PostgreSQL 16 (compose profile db, REQ-TEST-005)"
+	@echo "  test-coverage-with-db  Same load suite with coverage text"
 	@echo "  test-coverage-100 Run tests and enforce 100% coverage"
 	@echo "  cs-check      Check code style"
 	@echo "  cs-fix        Fix code style"
@@ -94,6 +96,32 @@ test: ensure-up
 	$(COMPOSE) exec $(SERVICE_PHP) composer test
 
 # Run tests with coverage (no -T so coverage is shown in console with colors)
+# REQ-TEST-005: the real-database load suite (tests/Load, like the CI job "Load readiness") against MySQL 8.4,
+# MariaDB 11.4 and PostgreSQL 16 from the root compose (profile db). Override the URLs with the variables below.
+# The compiled test kernels (cache under /tmp/nowo-user-kit-sessions-tests) bake the database URL in: cleared per server.
+USER_KIT_LOAD_MYSQL_URL    ?= mysql://root@mysql:3306/user_kit_load?serverVersion=8.4.0&charset=utf8mb4
+USER_KIT_LOAD_MARIADB_URL  ?= mysql://root@mariadb:3306/user_kit_load?serverVersion=11.4.0-MariaDB&charset=utf8mb4
+USER_KIT_LOAD_POSTGRES_URL ?= postgresql://postgres@postgres:5432/user_kit_load?serverVersion=16&charset=utf8
+USER_KIT_LOAD_URLS = '$(USER_KIT_LOAD_MYSQL_URL)' '$(USER_KIT_LOAD_MARIADB_URL)' '$(USER_KIT_LOAD_POSTGRES_URL)'
+
+db-up: ensure-up
+	$(COMPOSE) --profile db up -d --wait mysql mariadb postgres
+
+db-down:
+	$(COMPOSE) --profile db stop mysql mariadb postgres
+
+test-with-db: db-up
+	@for url in $(USER_KIT_LOAD_URLS); do \
+		$(COMPOSE) exec -T $(SERVICE_PHP) rm -rf /tmp/nowo-user-kit-sessions-tests; \
+		$(COMPOSE) exec -T -e USER_KIT_LOAD_DATABASE_URL="$$url" $(SERVICE_PHP) vendor/bin/phpunit --no-coverage --fail-on-skipped --testsuite load || exit 1; \
+	done
+
+test-coverage-with-db: db-up
+	@for url in $(USER_KIT_LOAD_URLS); do \
+		$(COMPOSE) exec -T $(SERVICE_PHP) rm -rf /tmp/nowo-user-kit-sessions-tests; \
+		$(COMPOSE) exec -T -e USER_KIT_LOAD_DATABASE_URL="$$url" $(SERVICE_PHP) vendor/bin/phpunit --coverage-text --fail-on-skipped --testsuite load || exit 1; \
+	done
+
 test-coverage: ensure-up
 	$(COMPOSE) exec $(SERVICE_PHP) composer test-coverage | tee coverage-php.txt
 	./.scripts/php-coverage-percent.sh coverage-php.txt

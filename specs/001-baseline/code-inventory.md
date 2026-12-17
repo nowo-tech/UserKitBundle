@@ -2,7 +2,7 @@
 
 **Baseline spec**: [`spec.md`](spec.md)  
 **Package**: `nowo-tech/user-kit-bundle`  
-**Last audited**: 2026-11-27  
+**Last audited**: 2026-12-17 (1.26.0: 236/236 against `git ls-files src`; `Settings/` and the pause views added)  
 **Status**: Implemented (FrankenPHP worker / no-kernel-reset audit ✅)
 
 ## Symfony config (`src/Resources/config/`)
@@ -286,6 +286,24 @@ FR-SES-003 … FR-SES-010 are defined in [`spec.md`](spec.md#session-registry-sp
 | `Pause/Ui/AccountPausePages.php` | UiKit view models and FormKit forms | 008 FR-002 … FR-015 | Mapped |
 | `Pause/Utc.php` | UTC clock helpers (internal) | 008 FR-002 … FR-015 | Mapped |
 
+## Runtime settings (REQ-RUNTIME-004, 1.26.0)
+
+| Source file | Spec section | Requirement IDs | Status |
+| --- | --- | --- | --- |
+| `Settings/UserKitConfigProviderInterface.php` | The port: `current(): UserKitConfig`, a worker-safe snapshot of the runtime settings | FR-RT-001 | Mapped |
+| `Settings/UserKitConfig.php` | Runtime settings value object (online threshold clamped to 1..86400 s) | FR-RT-001 | Mapped |
+| `Settings/ConfiguredUserKitConfigProvider.php` | Default provider: the profile configuration (the 1.25 behaviour) | FR-RT-001 | Mapped |
+| `Settings/InstanceSettingsUserKitConfigProvider.php` | Provider of `runtime_settings.source: instance_settings`: the `user_kit` Instance Settings section over the configuration | FR-RT-001 | Mapped |
+| `Settings/UserKitRuntimeSettingsSection.php` | The `user_kit` Instance Settings section (fields, ranges, 7 languages) | FR-RT-001 | Mapped |
+| `Settings/UserKitSettings.php` | Catalogue of every configuration key: type, default, secret flag, `source: port` / `config`, exclusion class | FR-RT-001 | Mapped |
+
+## Account pause views (spec [`008-account-pause`](../008-account-pause/spec.md), 1.25.0)
+
+| Source file | Spec section | Requirement IDs | Status |
+| --- | --- | --- | --- |
+| `Resources/views/pause/pause.html.twig` | "Pause my account" page (duration choice) | 008 FR-002 … FR-015 | Mapped |
+| `Resources/views/pause/resume.html.twig` | Paused-user gate (resume page) | 008 FR-002 … FR-015 | Mapped |
+
 ## Translations
 
 | Source file | Spec section | Requirement IDs | Status |
@@ -314,9 +332,16 @@ FR-SES-003 … FR-SES-010 are defined in [`spec.md`](spec.md#session-registry-sp
 | Ports, transactions and load readiness | 29 | 29 |
 | Id-based access ports and conflict wiring (1.21–1.23) | 12 | 12 |
 | Translations | 7 | 7 |
-| **Total production sources** | **189** | **189** |
+| Account pause (1.25, spec 008) | 39 | 39 |
+| Account pause views (1.25) | 2 | 2 |
+| Runtime settings (1.26) | 6 | 6 |
+| **Total production sources** | **236** | **236** |
 
-Audit command (production count): `git ls-files src | wc -l` → **189** (2026-11-27). Feature specs `002-ui-preferences` and `003-personal-data` are inventoried here (FR ids prefixed with the spec number); `004-sessions` through the baseline FR-SES-003 … FR-SES-010 ids.
+Audit command (production count): `git ls-files src | wc -l` → **236** (2026-12-17, 1.26.0; 189 on 2026-11-27). Feature specs `002-ui-preferences` and `003-personal-data` are inventoried here (FR ids prefixed with the spec number); `004-sessions` through the baseline FR-SES-003 … FR-SES-010 ids.
+
+## Inventory refresh (2026-12-17)
+
+- 1.26.0 runtime settings port: 6 `Settings/` files mapped (FR-RT-001); the two account pause views (1.25.0) mapped; total 236/236.
 
 ## Inventory refresh (2026-12-14)
 
