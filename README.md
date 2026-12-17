@@ -129,7 +129,6 @@ make igor
 - [Configuration](docs/CONFIGURATION.md)
 - [Usage](docs/USAGE.md) — [Standard Symfony host](docs/USAGE.md#standard-symfony-host) and
   [DDD / hexagonal host](docs/USAGE.md#using-it-from-a-ddd--hexagonal-application)
-- [Templates](docs/TEMPLATES.md)
 - [Contributing](docs/CONTRIBUTING.md)
 - [Code of Conduct](CODE_OF_CONDUCT.md)
 - [Changelog](docs/CHANGELOG.md)
@@ -142,6 +141,7 @@ make igor
 
 ### Additional documentation
 
+- [Templates](docs/TEMPLATES.md)
 - [GitHub Actions CI requirements](docs/GITHUB_CI.md)
 - [PSR evaluation (REQ-CS-007)](docs/PSR.md)
 - [Demo with FrankenPHP](docs/DEMO-FRANKENPHP.md)
@@ -158,7 +158,10 @@ make igor
 
 ## Tests and coverage
 
-- **PHP:** 100% line coverage on `src/` (verified via `make test-coverage-100`)
+- **Tests:** PHPUnit unit and integration suites, the real-database `load` and `collation` suites (MySQL 8.4, MariaDB 11.4, PostgreSQL 16; `make test-with-db`, `make test-coverage-with-db`), Playwright e2e on the demo (`make test-e2e`)
+- **PHP:** 100% line coverage on `src/` (5112/5112 lines, CI run 49884023391 on `main`; verified via `make test-coverage-100`)
+- **TS/JS:** N/A (no TypeScript or JavaScript sources)
+- **Python:** N/A
 - **Compatibility:** PHP 8.2+ · Symfony 7.4 / 8.x (CI matrix)
 
 ## Package
