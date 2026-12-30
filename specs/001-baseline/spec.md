@@ -6,7 +6,8 @@
 
 **Package**: `nowo-tech/user-kit-bundle`  
 **Configuration root**: `nowo_user_kit`  
-**Code inventory**: [`code-inventory.md`](code-inventory.md)
+**Code inventory**: [`code-inventory.md`](code-inventory.md)  
+**Integrator specification**: [`docs/SPEC-DRIVEN-DEVELOPMENT.md`](../../docs/SPEC-DRIVEN-DEVELOPMENT.md) (integrator docs: [installation](../../docs/INSTALLATION.md), [configuration](../../docs/CONFIGURATION.md), [usage](../../docs/USAGE.md))
 
 ---
 
@@ -175,9 +176,17 @@ Opt-in (`nowo_user_kit.sessions.enabled`, since 1.9.0); full specification in [`
 
 ---
 
+## Assumptions
+
+- The host application owns the user entity and implements the contracts or uses the traits of the features it enables.
+- The host application authenticates users with Symfony Security.
+- Features that are opt-in stay off until the configuration enables them.
+
+---
+
 ## Success Criteria
 
-- **SC-001**: **189/189** production files under `src/` mapped in [`code-inventory.md`](code-inventory.md), including the `002-ui-preferences`, `003-personal-data` and `004-sessions` features (audited 2026-11-27; `git ls-files src | wc -l`).
+- **SC-001**: **236/236** production files under `src/` mapped in [`code-inventory.md`](code-inventory.md), including the `002-ui-preferences`, `003-personal-data` and `004-sessions` features (audited 2026-12-17, 1.26.0; `git ls-files src | wc -l`).
 - **SC-002**: Disabled user cannot authenticate with valid password (functional test).
 - **SC-003**: Enabled user authenticates without regression (functional test).
 - **SC-004**: Last activity updates respect throttle (unit test).
