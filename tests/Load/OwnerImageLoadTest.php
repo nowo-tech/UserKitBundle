@@ -59,7 +59,7 @@ final class OwnerImageLoadTest extends OwnerImagesKernelTestCase
             throw new RuntimeException('Refusing to use a database without test, race, load or throwaway in its name.');
         }
         // The owner images test kernel reads its database from this variable (test process only).
-        // @phpstan-ignore frankenphp.classic.noPutenv
+        // @phpstan-ignore frankenphp.classic.noPutenv (test process only, tearDown removes it)
         putenv('USER_KIT_TEST_DB_URL=' . $url);
         $this->boot([], null, 'load-parent');
     }
@@ -69,7 +69,7 @@ final class OwnerImageLoadTest extends OwnerImagesKernelTestCase
         $this->other?->close();
         $this->other = null;
         parent::tearDown();
-        // @phpstan-ignore frankenphp.classic.noPutenv
+        // @phpstan-ignore frankenphp.classic.noPutenv (test process only, removes what setUp put)
         putenv('USER_KIT_TEST_DB_URL');
     }
 
@@ -184,7 +184,7 @@ final class OwnerImageLoadTest extends OwnerImagesKernelTestCase
             'PATH'                       => (string) getenv('PATH'),
         ];
         // Test-only helper process; every read below is bounded by stream_set_timeout().
-        // @phpstan-ignore frankenphp.classic.noUnlimitedIoTimeout
+        // @phpstan-ignore frankenphp.classic.noUnlimitedIoTimeout (test helper process, its reads have a stream timeout)
         $process = proc_open([PHP_BINARY, __DIR__ . '/Support/upload-worker.php', $variant], [0 => ['pipe', 'r'], 1 => ['pipe', 'w']], $pipes, null, $env);
         if (!is_resource($process)) {
             throw new RuntimeException('Could not start an upload worker.');
