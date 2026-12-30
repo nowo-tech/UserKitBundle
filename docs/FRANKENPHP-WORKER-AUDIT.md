@@ -24,6 +24,7 @@
   - [W-05 — Password-change revocation survives a failed flush (Medium)](#w-05--password-change-revocation-survives-a-failed-flush-medium)
   - [W-06 — Pending user removal applied by another entity manager (Low)](#w-06--pending-user-removal-applied-by-another-entity-manager-low)
   - [W-04 — Remember-me epoch "kept session" survives its request (Medium, security)](#w-04--remember-me-epoch-kept-session-survives-its-request-medium-security)
+- [Justified findings](#justified-findings)
 - [Worker tests](#worker-tests)
 - [Usage recommendations in worker mode](#usage-recommendations-in-worker-mode)
 - [Re-audit triggers](#re-audit-triggers)
@@ -43,7 +44,7 @@ A bundle that is safe under **B** is safe under **A** and under classic mode / P
 |------|--------|-------|
 | Mutable state in shared services | ✅ | `LastActivitySubscriber::$throttledUntil` is pruned and capped (W-01 resolved); `ProfileRegistry::$resolveCache` is keyed by class name (bounded) |
 | Owner images (1.18) | ✅ | `OwnerImages`, `DefaultOwnerImageAccess`, `DbalOwnerImagePointerStore`, `StorageKitOwnerImageStorage`, `OwnerImageFileContext`, `OwnerImageSubjects`, the GDPR hooks and `OwnerImageType` are `readonly` and keep nothing between calls; the pointer store reads the manager from the registry per call and writes in its own transaction. `OwnerImageExtension::$memo` (Twig, pointers of the request) implements `ResetInterface` and is cleared by `OwnerImageMemoListener` at `kernel.request`, `kernel.terminate` and the Messenger worker events. Tests: `StandardHostOwnerImagesTest::testAKeptAliveKernelNeverShowsAnImageMemoisedForAnEarlierRequest` (300 requests, memory flat) |
-| Static properties / `static` locals | ✅ | None (only static closures in `Configuration`, compile time) |
+| Static properties / `static` locals | ✅ (justified) | One: the `WeakMap` of `DeviceContextValues`, whose entries end with their `DeviceContext` (see [Justified findings](#justified-findings)). The other static code is the closures in `Configuration`, compile time |
 | `ResetInterface` / `kernel.reset` coverage | ✅ | Session registry (1.10+): `RememberMeEpoch`, `CommitQueue`, `UserRemovalListener`, `PasswordChangeListener` implement `ResetInterface` and are also emptied at their own boundaries (W-04, W-05, W-06; `CommitQueue` at `kernel.response` / `kernel.terminate` / `console.terminate` / Messenger; the two Doctrine listeners keep their pending entries per entity manager and unit of work, drop them at `postFlush` / `onClear` (and `PasswordChangeListener` at the `onFlush` of a new unit of work), and at the main `kernel.request`, `kernel.terminate`, `console.terminate` and the Messenger worker events), so correctness never depends on `kernel.reset`. `ProfileRegistry` and `LastActivitySubscriber` implement `ResetInterface` (autoconfigured `kernel.reset`). `ProfileRegistry::reset()` drops the resolution memo; `LastActivitySubscriber::reset()` evicts only expired throttle windows, so the throttle still spans requests (2026-10-30, REQ-CS-006) |
 | Request / user / locale captured in services | ✅ | User is read from `TokenStorage` inside `onKernelRequest()`, only on requests behind a security-enabled firewall; time comes from `ClockInterface` |
 | Superglobals, `$_ENV`, `putenv`, `ini_set`, `setlocale`, timezone | ✅ | None used |
@@ -144,6 +145,21 @@ A bundle that is safe under **B** is safe under **A** and under classic mode / P
   console / Messenger boundaries clear them. Test: `SessionListenersWorkerTest`.
 
 No other findings. `AccountStatusUserChecker` reads the enabled flag from the user object on every call and caches nothing, which is the correct security behaviour in a long-lived worker.
+
+## Justified findings
+
+Inline `@phpstan-ignore` comments for a rule of `nowo-tech/phpstan-frankenphp` (REQ-CS-006 rule 4). This is the complete
+list, 23 comments (3 in `src/`, 20 in `tests/`); `phpstan.neon.dist` ignores nothing.
+
+| Place | Comments | Identifier | Why the rule cannot be met |
+|-------|----------|------------|----------------------------|
+| `src/Sessions/Model/DeviceContextValues.php`: property `$values`, and `put()` (creates the map, adds an entry) | 3 | `frankenphp.worker.noMutableStaticProperty` | The headers, cookies and attributes of the request must stay out of `DeviceContext`, so that no dump of it shows them. They need a table outside the object, and a value object has no service to hold one. The table is a `WeakMap`: an entry ends with its context, so nothing stays for the next request |
+| `tests/Integration/Sessions/SessionCommitBoundaryTest.php` (6), `SessionRegistryOnAnotherConnectionTest.php` (2), `SessionCommitBoundaryRunnersTest.php` (1), `Fixtures/PasswordInTransactionFlow.php` (1) | 10 | `frankenphp.worker.noFlushInHandWrittenTransaction` | The test plays an application that opens its own transaction around UserKit; that is the case under test. Test only |
+| `tests/Integration/Pause/DoctrineAccountPauseStoreTest.php` | 1 | `frankenphp.worker.noFlushInHandWrittenTransaction` | The transaction is already rolled back; the flush only makes the commit queue drop its events, which is what the test checks. Test only |
+| `tests/Integration/Sessions/SessionTouchSnapshotTest.php` (2), `Fixtures/FailedSignInFlow.php` (1) | 3 | `frankenphp.worker.noRollbackAfterNestedBegin` | The test plays an application that rolls back its own transaction around UserKit. Test only |
+| `tests/Integration/Sessions/DoctrineMappingAliasDeprecationTest.php` | 1 | `frankenphp.worker.noSetErrorExceptionHandler` | The test collects the deprecations raised while the container compiles, which needs an error handler. It is restored in a `finally` block. Test only |
+| `tests/Load/OwnerImageLoadTest.php` (`setUp()`, `tearDown()`) | 2 | `frankenphp.classic.noPutenv` | The test kernel reads its database address from an environment variable; `tearDown()` removes it. Test only |
+| `tests/Load/SessionLimitRaceTest.php` (1), `tests/Load/OwnerImageLoadTest.php` (1), `tests/Load/Support/SecondConnection.php` (1) | 3 | `frankenphp.classic.noUnlimitedIoTimeout` | The test needs a real second PHP process, and `proc_open()` has no timeout argument. `stream_set_timeout()` limits every read from it. Test only |
 
 ## Worker tests
 
