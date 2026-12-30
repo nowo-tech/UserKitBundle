@@ -74,7 +74,7 @@ final class SessionLimitRaceTest extends LoadTestCase
     {
         $env = ['USER_KIT_LOAD_DATABASE_URL' => (string) LoadKernels::url(), 'USER_KIT_LOAD_SLOW_DEVICE_MS' => '1000', 'PATH' => (string) getenv('PATH')];
         // Test-only helper process; every read below is bounded by stream_set_timeout().
-        // @phpstan-ignore frankenphp.classic.noUnlimitedIoTimeout
+        // @phpstan-ignore frankenphp.classic.noUnlimitedIoTimeout (test helper process, its reads have a stream timeout)
         $process = proc_open([PHP_BINARY, __DIR__ . '/Support/sign-in-worker.php', $id, $policy], [0 => ['pipe', 'r'], 1 => ['pipe', 'w']], $pipes, null, $env);
         if (!is_resource($process)) {
             throw new RuntimeException('Could not start a sign-in worker.');

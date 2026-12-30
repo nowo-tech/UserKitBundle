@@ -85,7 +85,7 @@ final class DoctrineAccountPauseStoreTest extends AccountPauseKernelTestCase
         $this->pauses()->pause($alice, 7);
         $connection->rollBack();
         // The flush is only the CommitQueue's release boundary here; the transaction above is already rolled back.
-        // @phpstan-ignore frankenphp.worker.noFlushInHandWrittenTransaction
+        // @phpstan-ignore frankenphp.worker.noFlushInHandWrittenTransaction (the transaction above is already rolled back)
         $this->em()->flush();
         self::assertCount(1, $this->log()->of(AccountPausedEvent::class), 'dropped on rollback');
     }

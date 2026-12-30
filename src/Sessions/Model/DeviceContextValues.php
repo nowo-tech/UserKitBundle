@@ -41,9 +41,9 @@ final class DeviceContextValues
     {
         // A WeakMap keyed by the per-request VO: each entry dies with its context, nothing crosses requests.
         // @igor-ignore - WeakMap keyed by the per-request VO; entries are collected with it.
-        self::$values ??= new WeakMap(); // @phpstan-ignore frankenphp.worker.noMutableStaticProperty
+        self::$values ??= new WeakMap(); // @phpstan-ignore frankenphp.worker.noMutableStaticProperty (WeakMap keyed by the per-request VO, see the property)
         // @igor-ignore - WeakMap keyed by the per-request VO; entries are collected with it.
-        self::$values[$context] = [self::HEADERS => $headers, self::COOKIES => $cookies, self::ATTRIBUTES => $attributes]; // @phpstan-ignore frankenphp.worker.noMutableStaticProperty
+        self::$values[$context] = [self::HEADERS => $headers, self::COOKIES => $cookies, self::ATTRIBUTES => $attributes]; // @phpstan-ignore frankenphp.worker.noMutableStaticProperty (WeakMap keyed by the per-request VO, see the property)
     }
 
     /**

@@ -18,7 +18,7 @@ final class DoctrineMappingAliasDeprecationTest extends SessionsKernelTestCase
     {
         $deprecations = [];
         // Test-only, restored in finally: collects the deprecation notices raised while the container compiles.
-        set_error_handler(static function (int $level, string $message) use (&$deprecations): bool { // @phpstan-ignore frankenphp.worker.noSetErrorExceptionHandler
+        set_error_handler(static function (int $level, string $message) use (&$deprecations): bool { // @phpstan-ignore frankenphp.worker.noSetErrorExceptionHandler (test only, restored in the finally block)
             if (preg_match('/\balias\b/i', $message) === 1) {
                 $deprecations[] = $message;
             }
